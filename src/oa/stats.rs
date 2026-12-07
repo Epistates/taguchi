@@ -81,8 +81,9 @@ impl OA {
         let mut centered_data = Array2::zeros((self.runs(), k));
         for col in 0..k {
             let column = self.column(col);
-            let sum: u32 = column.iter().sum();
-            let mean = f64::from(sum) / n;
+            // Sum in f64: a u32 sum overflows once the column passes u32::MAX.
+            let sum: f64 = column.iter().map(|&v| f64::from(v)).sum();
+            let mean = sum / n;
             for row in 0..self.runs() {
                 centered_data[[row, col]] = f64::from(column[row]) - mean;
             }
@@ -212,6 +213,8 @@ mod tests {
     use super::krawtchouk;
     use crate::OABuilder;
     use crate::construct::HadamardSylvester;
+    use crate::oa::{OA, OAParams};
+    use ndarray::array;
 
     /// Assert a computed GWLP against the expected `[A_0, A_1, ..., A_k]`.
     fn assert_gwlp(actual: &[f64], expected: &[f64]) {
@@ -222,6 +225,19 @@ mod tests {
                 "A_{j} = {a}, expected {e} in {actual:?}"
             );
         }
+    }
+
+    #[test]
+    fn test_correlation_matrix_column_sum_beyond_u32() {
+        // Each column sums to 2^32, one past u32::MAX.
+        let h = 1u32 << 31;
+        let params = OAParams::new_mixed(4, vec![u32::MAX; 3], 1).unwrap();
+        let data = array![[h, h, 0], [h, 0, 0], [0, h, h], [0, 0, h]];
+        let corr = OA::new(data, params).correlation_matrix();
+
+        assert!(corr[[0, 1]].abs() < 1e-12, "{corr:?}");
+        assert!((corr[[0, 2]] + 1.0).abs() < 1e-12, "{corr:?}");
+        assert!(corr[[1, 2]].abs() < 1e-12, "{corr:?}");
     }
 
     #[test]
