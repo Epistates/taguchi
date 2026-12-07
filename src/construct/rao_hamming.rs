@@ -97,7 +97,7 @@ impl RaoHamming {
     #[must_use]
     pub fn max_factors(&self) -> usize {
         let q = self.q as usize;
-        let m = self.m as u32;
+        let m = self.m;
         (q.pow(m) - 1) / (q - 1)
     }
 

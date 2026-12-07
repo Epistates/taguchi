@@ -17,24 +17,25 @@ use std::f64::consts::PI;
 ///
 /// # Returns
 /// * ln(Gamma(x))
+#[must_use]
 pub fn ln_gamma(x: f64) -> f64 {
-    if x <= 0.0 {
-        return f64::INFINITY;
-    }
-
     // Lanczos approximation coefficients (g=7)
     const G: f64 = 7.0;
     const COEFFICIENTS: [f64; 9] = [
-        0.999_999_999_999_809_93,
+        0.999_999_999_999_809_9,
         676.520_368_121_885_1,
-        -1259.139_216_722_402_8,
-        771.323_428_777_653_13,
-        -176.615_029_162_140_59,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
         12.507_343_278_686_905,
         -0.138_571_095_265_720_12,
-        9.984_369_578_019_571_6e-6,
+        9.984_369_578_019_572e-6,
         1.505_632_735_149_311_6e-7,
     ];
+
+    if x <= 0.0 {
+        return f64::INFINITY;
+    }
 
     let x = x - 1.0;
     let mut sum = COEFFICIENTS[0];
@@ -46,7 +47,7 @@ pub fn ln_gamma(x: f64) -> f64 {
     0.5 * (2.0 * PI).ln() + (x + 0.5) * t.ln() - t + sum.ln()
 }
 
-/// Regularized incomplete beta function I_x(a, b).
+/// Regularized incomplete beta function `I_x(a, b)`.
 ///
 /// Uses continued fraction expansion for numerical stability.
 ///
@@ -56,8 +57,13 @@ pub fn ln_gamma(x: f64) -> f64 {
 /// * `b` - Second shape parameter (> 0)
 ///
 /// # Returns
-/// * I_x(a, b) = integral from 0 to x of t^(a-1) * (1-t)^(b-1) dt / B(a,b)
+/// * `I_x(a, b)` = integral from 0 to x of `t^(a-1) * (1-t)^(b-1) dt / B(a, b)`
+#[must_use]
 pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
+    const EPSILON: f64 = 1e-30;
+    const TOLERANCE: f64 = 1e-10;
+    const MAX_ITERATIONS: usize = 200;
+
     if x <= 0.0 {
         return 0.0;
     }
@@ -77,9 +83,6 @@ pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
     let mut f = 1.0;
     let mut c = 1.0;
     let mut d = 0.0;
-    const EPSILON: f64 = 1e-30;
-    const TOLERANCE: f64 = 1e-10;
-    const MAX_ITERATIONS: usize = 200;
 
     for m in 0..MAX_ITERATIONS {
         let m_f = m as f64;
@@ -141,6 +144,7 @@ pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
 ///
 /// # Returns
 /// * p-value (probability of observing F >= f under null hypothesis)
+#[must_use]
 pub fn f_distribution_p_value(f: f64, df1: usize, df2: usize) -> f64 {
     if f <= 0.0 || df1 == 0 || df2 == 0 {
         return 1.0;
@@ -164,6 +168,7 @@ pub fn f_distribution_p_value(f: f64, df1: usize, df2: usize) -> f64 {
 ///
 /// # Note
 /// For df > 120, uses normal distribution approximation (z-values).
+#[must_use]
 pub fn t_value(confidence: f64, df: usize) -> f64 {
     // Validate confidence level
     if confidence <= 0.0 || confidence >= 1.0 {
@@ -400,7 +405,7 @@ mod tests {
         // The continued fraction approximation may have some variance
         let p = f_distribution_p_value(3.71, 3, 10);
         // Allow tolerance of 0.02 for numerical approximation
-        assert!(p < 0.10 && p > 0.02, "Expected p ≈ 0.05, got {}", p);
+        assert!(p < 0.10 && p > 0.02, "Expected p ≈ 0.05, got {p}");
 
         // More lenient check: monotonicity (larger F = smaller p)
         let p_low = f_distribution_p_value(2.0, 3, 10);

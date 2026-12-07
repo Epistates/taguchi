@@ -15,7 +15,7 @@
 //! # Linear Difference Scheme
 //!
 //! The most common construction uses the multiplication table of $GF(s)$.
-//! $D_{ij} = a_i \cdot b_j$ where $a_i, b_j \in GF(s)$.
+//! $D_{ij} = a_{i} \cdot b_{j}$ where $a_{i}, b_{j} \in GF(s)$.
 //! This produces $D(s, s, s)$. By augmenting with a column of zeros, we get $D(s, s+1, s)$.
 //! Expanding this yields the Bose construction $OA(s^2, s+1, s, 2)$.
 
@@ -48,6 +48,11 @@ impl DifferenceScheme {
     /// * `data` - The matrix data.
     /// * `q` - The number of levels (must match field order).
     /// * `field` - The Galois field.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `q` is not the order of `field`.
+    #[must_use]
     pub fn new(data: Array2<u32>, q: u32, field: DynamicGf) -> Self {
         assert_eq!(field.order(), q);
         Self { data, q, field }
@@ -88,6 +93,7 @@ impl DifferenceScheme {
     /// This works for linear difference schemes because the difference between
     /// the zero column and any other column $j$ is $0 - (i \cdot j) = -(i \cdot j)$.
     /// As $i$ varies, $-(i \cdot j)$ covers all elements of $GF(q)$ (for $j \neq 0$).
+    #[must_use]
     pub fn with_zero_column(&self) -> Self {
         let rows = self.data.nrows();
         let cols = self.data.ncols();
@@ -116,6 +122,7 @@ impl DifferenceScheme {
     /// # Returns
     ///
     /// `true` if valid, `false` otherwise.
+    #[must_use]
     pub fn verify(&self) -> bool {
         let rows = self.data.nrows();
         let cols = self.data.ncols();
@@ -152,10 +159,11 @@ impl DifferenceScheme {
 
     /// Compute the Kronecker sum of this scheme with another.
     ///
-    /// If $D_1$ is $D(r_1, c_1, s)$ and $D_2$ is $D(r_2, c_2, s)$, the result is
-    /// $D(r_1 r_2, c_1 c_2, s)$.
+    /// If $D_{1}$ is $D(r_{1}, c_{1}, s)$ and $D_{2}$ is $D(r_{2}, c_{2}, s)$, the result is
+    /// $D(r_{1} r_{2}, c_{1} c_{2}, s)$.
     ///
-    /// The Kronecker sum is defined as $(D_1 \oplus D_2)_{(i_1, i_2), (j_1, j_2)} = D_1(i_1, j_1) + D_2(i_2, j_2)$.
+    /// The Kronecker sum is defined as
+    /// $(D_{1} \oplus D_{2})_{(i_{1}, i_{2}), (j_{1}, j_{2})} = D_{1}(i_{1}, j_{1}) + D_{2}(i_{2}, j_{2})$.
     ///
     /// # Errors
     ///
@@ -209,6 +217,10 @@ impl DifferenceScheme {
     /// - Factors: $c$
     /// - Levels: $s$
     /// - Strength: 2 (typically, if the DS has $\lambda=r/s$ balance)
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the expanded parameters are not valid OA parameters.
     pub fn to_oa(&self) -> Result<OA> {
         let r = self.data.nrows();
         let c = self.data.ncols();
@@ -252,6 +264,10 @@ pub struct LinearDifferenceScheme {
 
 impl LinearDifferenceScheme {
     /// Create a new Linear Difference Scheme constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `q` is not a prime power.
     pub fn new(q: u32) -> Result<Self> {
         if !is_prime_power(q) {
             return Err(Error::LevelsNotPrimePower {

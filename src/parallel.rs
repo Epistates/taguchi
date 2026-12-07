@@ -54,6 +54,10 @@ impl ParBose {
     }
 
     /// Create a new parallel Bose constructor, returning an error if q is invalid.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `q` is not a prime power.
     pub fn try_new(q: u32) -> Result<Self> {
         if !is_prime_power(q) {
             return Err(Error::LevelsNotPrimePower {
@@ -84,6 +88,10 @@ impl ParBose {
     }
 
     /// Construct the orthogonal array using parallel row generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `factors` is zero or exceeds `max_factors()`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
         let max = self.max_factors();
         if factors > max {
@@ -182,6 +190,10 @@ pub struct ParBush {
 
 impl ParBush {
     /// Create a new parallel Bush constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `q` is not a prime power or `t` is less than 2.
     pub fn new(q: u32, t: u32) -> Result<Self> {
         if !is_prime_power(q) {
             return Err(Error::LevelsNotPrimePower {
@@ -221,6 +233,10 @@ impl ParBush {
     }
 
     /// Construct the orthogonal array using parallel row generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `factors` is zero or exceeds `max_factors()`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
         let max = self.max_factors();
         if factors > max {
@@ -334,6 +350,10 @@ pub struct ParAddelmanKempthorne {
 
 impl ParAddelmanKempthorne {
     /// Create a new parallel Addelman-Kempthorne constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `q` is not an odd prime power.
     pub fn new(q: u32) -> Result<Self> {
         let factorization = factor_prime_power(q).ok_or(Error::LevelsNotPrimePower {
             levels: q,
@@ -433,6 +453,10 @@ impl ParAddelmanKempthorne {
     }
 
     /// Construct the orthogonal array using parallel row generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `factors` is zero or exceeds `max_factors()`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
         let max = self.max_factors();
         if factors > max {
@@ -471,7 +495,7 @@ impl ParAddelmanKempthorne {
                         let col_u32 = col as u32;
                         let value = if col_u32 == 0 {
                             j
-                        } else if col_u32 <= q - 1 {
+                        } else if col_u32 < q {
                             let m = col_u32;
                             let m_elem = self.field.element(m);
                             i_elem.add(m_elem.mul(j_elem.clone())).to_u32()
@@ -494,7 +518,7 @@ impl ParAddelmanKempthorne {
                         let col_u32 = col as u32;
                         let value = if col_u32 == 0 {
                             j_elem.add(self.field.element(self.b[0])).to_u32()
-                        } else if col_u32 <= q - 1 {
+                        } else if col_u32 < q {
                             let m = col_u32 as usize;
                             let m_elem = self.field.element(m as u32);
                             let b_m = self.field.element(self.b[m]);
@@ -575,6 +599,10 @@ pub struct ParHadamardSylvester {
 
 impl ParHadamardSylvester {
     /// Create a new parallel Hadamard-Sylvester constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `n` is not a power of 2 of at least 4.
     pub fn new(n: usize) -> Result<Self> {
         if n < 4 || !n.is_power_of_two() {
             return Err(Error::invalid_params(
@@ -586,6 +614,10 @@ impl ParHadamardSylvester {
     }
 
     /// Create a constructor for the given number of factors.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `factors` is zero.
     pub fn for_factors(factors: usize) -> Result<Self> {
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
@@ -613,6 +645,10 @@ impl ParHadamardSylvester {
     }
 
     /// Construct the orthogonal array using parallel row generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `factors` is zero or exceeds `max_factors()`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
         let max = self.max_factors();
         if factors > max {
@@ -692,13 +728,17 @@ impl Constructor for ParHadamardSylvester {
 /// Convenience function to construct an OA in parallel.
 ///
 /// Automatically selects the best parallel constructor based on parameters.
+///
+/// # Errors
+///
+/// Returns an error if no parallel construction supports the parameters.
 pub fn par_build_oa(levels: u32, factors: usize, strength: u32) -> Result<OA> {
     let prime_power = factor_prime_power(levels);
 
     // For binary factors with strength 2, use Hadamard-Sylvester
     if levels == 2 && strength == 2 {
         let n = (factors + 1).next_power_of_two().max(4);
-        if n - 1 >= factors {
+        if n > factors {
             let h = ParHadamardSylvester::new(n)?;
             return h.construct(factors);
         }
@@ -734,8 +774,7 @@ pub fn par_build_oa(levels: u32, factors: usize, strength: u32) -> Result<OA> {
     }
 
     Err(Error::invalid_params(format!(
-        "No parallel construction available for OA(?, {}, {}, {})",
-        factors, levels, strength
+        "No parallel construction available for OA(?, {factors}, {levels}, {strength})"
     )))
 }
 

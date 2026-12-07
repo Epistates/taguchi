@@ -122,8 +122,12 @@ impl OA {
     /// Compute the Generalized Word Length Pattern (GWLP) for resolution analysis.
     ///
     /// This is a SOTA metric for evaluating the quality of non-regular designs.
-    /// For strength t, B_1 = B_2 = ... = B_t = 0.
+    /// For strength t, `B_1 = B_2 = ... = B_t = 0`.
     /// Note: This implementation currently only supports symmetric OAs for GWLP.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the array is not symmetric.
     #[must_use]
     pub fn gwlp(&self) -> Vec<f64> {
         assert!(
@@ -133,7 +137,7 @@ impl OA {
 
         let n = self.runs();
         let k = self.factors();
-        let s = self.levels() as f64;
+        let s = f64::from(self.levels());
 
         let mut b = vec![0.0; k + 1];
         b[0] = 1.0;
@@ -169,7 +173,7 @@ impl OA {
     }
 }
 
-/// Compute the Krawtchouk polynomial P_w(d; k, s).
+/// Compute the Krawtchouk polynomial `P_w(d; k, s)`.
 fn krawtchouk(w: usize, d: usize, k: usize, s: f64) -> f64 {
     let mut sum = 0.0;
     for j in 0..=w {
@@ -220,7 +224,9 @@ mod tests {
         // Strength 2 OA should have zero off-diagonal correlation
         for i in 0..oa.factors() {
             for j in 0..oa.factors() {
-                if i != j {
+                if i == j {
+                    assert!((corr[[i, j]] - 1.0).abs() < 1e-10);
+                } else {
                     assert!(
                         corr[[i, j]].abs() < 1e-10,
                         "Corr between {} and {} is {}",
@@ -228,8 +234,6 @@ mod tests {
                         j,
                         corr[[i, j]]
                     );
-                } else {
-                    assert!((corr[[i, j]] - 1.0).abs() < 1e-10);
                 }
             }
         }

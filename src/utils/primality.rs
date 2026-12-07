@@ -20,7 +20,7 @@ impl PrimePowerFactorization {
     /// Compute the value p^k.
     #[must_use]
     pub fn value(&self) -> u64 {
-        (self.prime as u64).pow(self.exponent)
+        u64::from(self.prime).pow(self.exponent)
     }
 }
 
@@ -66,23 +66,23 @@ pub fn is_prime(n: u32) -> bool {
     let witnesses: &[u64] = &[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
 
     // Write n-1 as 2^r * d where d is odd
-    let n_minus_1 = (n - 1) as u64;
+    let n_minus_1 = u64::from(n - 1);
     let r = n_minus_1.trailing_zeros();
     let d = n_minus_1 >> r;
 
     'witness: for &a in witnesses {
-        if a >= n as u64 {
+        if a >= u64::from(n) {
             continue;
         }
 
-        let mut x = mod_pow(a, d, n as u64);
+        let mut x = mod_pow(a, d, u64::from(n));
 
         if x == 1 || x == n_minus_1 {
             continue 'witness;
         }
 
         for _ in 0..(r - 1) {
-            x = x.wrapping_mul(x) % (n as u64);
+            x = x.wrapping_mul(x) % u64::from(n);
             if x == n_minus_1 {
                 continue 'witness;
             }
@@ -167,11 +167,11 @@ pub fn factor_prime_power(n: u32) -> Option<PrimePowerFactorization> {
 
     for k in 2..=max_exp {
         // Compute the k-th root of n
-        if let Some(root) = integer_kth_root(n as u64, k) {
+        if let Some(root) = integer_kth_root(u64::from(n), k) {
             let root = root as u32;
             if root > 1 && is_prime(root) {
                 // Verify that root^k == n
-                if root.checked_pow(k).map_or(false, |v| v == n) {
+                if root.checked_pow(k) == Some(n) {
                     return Some(PrimePowerFactorization {
                         prime: root,
                         exponent: k,
@@ -204,17 +204,14 @@ fn integer_kth_root(n: u64, k: u32) -> Option<u64> {
 
     // Initial guess: 2^(ceil(log2(n) / k))
     let bits = 64 - n.leading_zeros();
-    let mut x = 1u64 << ((bits + k - 1) / k);
+    let mut x = 1u64 << bits.div_ceil(k);
 
     loop {
         // Compute x^(k-1) carefully to avoid overflow
-        let x_pow_k_minus_1 = match x.checked_pow(k - 1) {
-            Some(v) => v,
-            None => {
-                // x is too large, reduce it
-                x /= 2;
-                continue;
-            }
+        let Some(x_pow_k_minus_1) = x.checked_pow(k - 1) else {
+            // x is too large, reduce it
+            x /= 2;
+            continue;
         };
 
         if x_pow_k_minus_1 == 0 {
@@ -222,7 +219,7 @@ fn integer_kth_root(n: u64, k: u32) -> Option<u64> {
         }
 
         let n_div_x_pow = n / x_pow_k_minus_1;
-        let new_x = ((k as u64 - 1) * x + n_div_x_pow) / (k as u64);
+        let new_x = ((u64::from(k) - 1) * x + n_div_x_pow) / u64::from(k);
 
         if new_x >= x {
             // Verify the result
@@ -250,7 +247,7 @@ pub fn smallest_prime_factor(n: u32) -> Option<u32> {
         return Some(2);
     }
 
-    let sqrt_n = (n as f64).sqrt() as u32 + 1;
+    let sqrt_n = f64::from(n).sqrt() as u32 + 1;
     let mut i = 3;
     while i <= sqrt_n {
         if n % i == 0 {
@@ -294,7 +291,7 @@ mod tests {
         assert!(is_prime(101));
         assert!(is_prime(1009));
         assert!(is_prime(10007));
-        assert!(is_prime(100003));
+        assert!(is_prime(100_003));
 
         // Carmichael numbers (must be correctly identified as composite)
         assert!(!is_prime(561)); // 3 * 11 * 17

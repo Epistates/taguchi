@@ -84,7 +84,7 @@ pub trait Constructor: Send + Sync {
     /// # Errors
     ///
     /// Returns an error if:
-    /// - factors exceeds max_factors()
+    /// - factors exceeds `max_factors()`
     /// - construction fails for any other reason
     fn construct(&self, factors: usize) -> Result<OA>;
 }
@@ -93,5 +93,9 @@ pub trait Constructor: Send + Sync {
 #[cfg(feature = "parallel")]
 pub trait ParConstructor: Constructor {
     /// Construct using parallel algorithms.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error under the same conditions as [`Constructor::construct`].
     fn construct_par(&self, factors: usize) -> Result<OA>;
 }

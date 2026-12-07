@@ -303,7 +303,7 @@ impl AddelmanKempthorne {
                     let value = if col_u32 == 0 {
                         // Column 0: j
                         j
-                    } else if col_u32 <= q - 1 {
+                    } else if col_u32 < q {
                         // Columns 1 to q-1: i + m*j where m = col
                         let m = col_u32;
                         let m_elem = self.field.element(m);
@@ -343,7 +343,7 @@ impl AddelmanKempthorne {
                     let value = if col_u32 == 0 {
                         // Column 0: j + b[0] = j (since b[0] = 0)
                         j_elem.add(self.field.element(self.b[0])).to_u32()
-                    } else if col_u32 <= q - 1 {
+                    } else if col_u32 < q {
                         // Columns 1 to q-1: i + m*j + b[m]
                         let m = col_u32 as usize;
                         let m_elem = self.field.element(m as u32);
@@ -592,8 +592,7 @@ mod tests {
             assert_eq!(
                 counts,
                 [expected_count, expected_count, expected_count],
-                "Column {} should be balanced",
-                col
+                "Column {col} should be balanced"
             );
         }
     }

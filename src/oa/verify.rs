@@ -157,6 +157,10 @@ pub fn verify_strength(oa: &OA, strength: u32) -> Result<VerificationResult> {
 /// Compute the actual strength of an orthogonal array.
 ///
 /// This finds the highest value of t for which the array is balanced.
+///
+/// # Errors
+///
+/// Returns an error if [`verify_strength`] fails for any strength checked.
 pub fn compute_strength(oa: &OA, max_check: u32) -> Result<u32> {
     let max_t = max_check.min(oa.factors() as u32);
 

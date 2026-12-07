@@ -72,14 +72,17 @@ pub trait GaloisField:
     fn degree(&self) -> u32;
 
     /// The additive identity (zero element).
+    #[must_use]
     fn zero(&self) -> Self;
 
     /// The multiplicative identity (one element).
+    #[must_use]
     fn one(&self) -> Self;
 
     /// Create an element from its integer representation.
     ///
     /// The value is taken modulo the field order.
+    #[must_use]
     fn from_u32(&self, val: u32) -> Self;
 
     /// Convert the element to its integer representation.
@@ -92,6 +95,7 @@ pub trait GaloisField:
     fn is_one(&self) -> bool;
 
     /// Additive inverse (-a).
+    #[must_use]
     fn neg(&self) -> Self;
 
     /// Multiplicative inverse (a^(-1)).
@@ -99,6 +103,7 @@ pub trait GaloisField:
     /// # Panics
     ///
     /// Panics if called on zero.
+    #[must_use]
     fn inv(&self) -> Self;
 
     /// Checked multiplicative inverse.
@@ -107,12 +112,15 @@ pub trait GaloisField:
     fn checked_inv(&self) -> Option<Self>;
 
     /// Field addition.
+    #[must_use]
     fn add(&self, rhs: Self) -> Self;
 
     /// Field subtraction.
+    #[must_use]
     fn sub(&self, rhs: Self) -> Self;
 
     /// Field multiplication.
+    #[must_use]
     fn mul(&self, rhs: Self) -> Self;
 
     /// Field division.
@@ -120,6 +128,7 @@ pub trait GaloisField:
     /// # Panics
     ///
     /// Panics if rhs is zero.
+    #[must_use]
     fn div(&self, rhs: Self) -> Self;
 
     /// Checked field division.
@@ -130,6 +139,7 @@ pub trait GaloisField:
     /// Exponentiation by squaring.
     ///
     /// Computes self^exp efficiently in O(log exp) operations.
+    #[must_use]
     fn pow(&self, exp: u32) -> Self;
 }
 

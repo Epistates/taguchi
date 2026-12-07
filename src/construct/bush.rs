@@ -12,8 +12,8 @@
 //! Each row corresponds to a polynomial of degree < t over GF(q).
 //! There are q^t such polynomials.
 //!
-//! For a polynomial p(x) = a_0 + a_1*x + ... + a_{t-1}*x^{t-1}:
-//! - Row index encodes coefficients (a_0, a_1, ..., a_{t-1})
+//! For a polynomial `p(x) = a_0 + a_1*x + ... + a_{t-1}*x^{t-1}`:
+//! - Row index encodes coefficients `(a_0, a_1, ..., a_{t-1})`
 //! - Column c contains p(c) evaluated in GF(q) for c = 0, 1, ..., q
 //!
 //! This produces q^t rows with up to q+1 columns.

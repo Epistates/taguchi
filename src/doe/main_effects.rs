@@ -17,14 +17,14 @@ use super::types::MainEffect;
 /// * `grand_mean` - Overall mean of all responses
 ///
 /// # Returns
-/// * Vector of MainEffect for each factor, ranked by importance
+/// * Vector of `MainEffect` for each factor, ranked by importance
 ///
 /// # Algorithm
 /// For each factor:
 /// 1. Group runs by their level for this factor
 /// 2. Calculate mean response at each level
-/// 3. Calculate effect = level_mean - grand_mean
-/// 4. Calculate range = max(level_means) - min(level_means)
+/// 3. Calculate `effect = level_mean - grand_mean`
+/// 4. Calculate `range = max(level_means) - min(level_means)`
 /// 5. Rank factors by range (descending)
 pub fn calculate_main_effects(
     array_data: &Array2<u32>,
@@ -37,12 +37,7 @@ pub fn calculate_main_effects(
     for factor_idx in 0..num_factors {
         // Determine number of levels for this factor
         let column = array_data.column(factor_idx);
-        let num_levels = column
-            .iter()
-            .copied()
-            .max()
-            .map(|m| m as usize + 1)
-            .unwrap_or(0);
+        let num_levels = column.iter().copied().max().map_or(0, |m| m as usize + 1);
 
         if num_levels == 0 {
             continue;
@@ -142,7 +137,7 @@ mod tests {
 
         // Check that ranks are unique
         let mut ranks: Vec<usize> = effects.iter().map(|e| e.rank).collect();
-        ranks.sort();
+        ranks.sort_unstable();
         assert_eq!(ranks, vec![1, 2, 3, 4]);
     }
 

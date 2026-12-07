@@ -90,8 +90,8 @@ impl OABuilder {
     /// Set the number of levels for each factor (mixed-level OA).
     #[must_use]
     pub fn mixed_levels(mut self, levels: Vec<u32>) -> Self {
+        self.factors = Some(levels.len());
         self.levels = Some(levels);
-        self.factors = Some(self.levels.as_ref().unwrap().len());
         self
     }
 
@@ -170,9 +170,9 @@ impl OABuilder {
         let min_runs = self.min_runs.unwrap_or(0);
 
         // Validate basic constraints
-        if levels_vec.is_empty() {
+        let Some(&max_s) = levels_vec.iter().max() else {
             return Err(Error::invalid_params("levels must not be empty"));
-        }
+        };
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
         }
@@ -193,9 +193,7 @@ impl OABuilder {
         }
 
         // Handle mixed-level case by finding a suitable base symmetric OA
-        // For now, we look for a prime power q that is a multiple of all s_i
-        let max_s = *levels_vec.iter().max().unwrap();
-
+        // For now, we look for a prime power q that is a multiple of all s_i.
         // Try prime powers q starting from max_s up to a reasonable limit
         for q in max_s..=256 {
             if crate::utils::is_prime_power(q) && levels_vec.iter().all(|&s| q % s == 0) {
@@ -215,9 +213,8 @@ impl OABuilder {
 
         // No suitable construction found
         Err(Error::invalid_params(format!(
-            "No construction available for mixed-level OA with levels {:?}. \
-             Try different parameters or a smaller number of factors.",
-            levels_vec
+            "No construction available for mixed-level OA with levels {levels_vec:?}. \
+             Try different parameters or a smaller number of factors."
         )))
     }
 
@@ -243,7 +240,7 @@ impl OABuilder {
                 }
             }
 
-            if n - 1 >= factors && n >= min_runs {
+            if n > factors && n >= min_runs {
                 if let Ok(h) = HadamardSylvester::new(n) {
                     if let Ok(oa) = h.construct(factors) {
                         return Ok(oa);
@@ -341,9 +338,8 @@ impl OABuilder {
 
         // No suitable construction found
         Err(Error::invalid_params(format!(
-            "No construction available for OA(?, {}, {}, {}). \
-             Try different parameters or a smaller number of factors.",
-            factors, levels, strength
+            "No construction available for OA(?, {factors}, {levels}, {strength}). \
+             Try different parameters or a smaller number of factors."
         )))
     }
 }
@@ -351,6 +347,10 @@ impl OABuilder {
 /// Convenience function to build an orthogonal array.
 ///
 /// This is a shorthand for using the builder.
+///
+/// # Errors
+///
+/// Returns an error under the same conditions as [`OABuilder::build`].
 ///
 /// # Example
 ///
@@ -384,6 +384,7 @@ pub fn build_oa(levels: u32, factors: usize, strength: u32) -> Result<OA> {
 ///     println!("{}: {} runs, up to {} factors", name, runs, max_factors);
 /// }
 /// ```
+#[must_use]
 pub fn available_constructions(levels: u32, strength: u32) -> Vec<(&'static str, usize, usize)> {
     let mut options = Vec::new();
 
@@ -599,7 +600,7 @@ mod tests {
             assert_eq!(oa.levels(), q);
 
             let result = verify_strength(&oa, 2).unwrap();
-            assert!(result.is_valid, "OA with {} levels should be valid", q);
+            assert!(result.is_valid, "OA with {q} levels should be valid");
         }
     }
 

@@ -39,7 +39,7 @@ impl Default for ANOVAConfig {
 /// * `config` - ANOVA configuration (pooling threshold, etc.)
 ///
 /// # Returns
-/// * ANOVAResult with entries for each factor, error terms, and totals
+/// * `ANOVAResult` with entries for each factor, error terms, and totals
 ///
 /// # Algorithm
 /// 1. Calculate Total SS = Σ(yᵢ - ȳ)²
@@ -49,7 +49,7 @@ impl Default for ANOVAConfig {
 ///    - If replicates = 1: Residual = Total - Σ Factor SS
 /// 4. Iterative pooling (if enabled):
 ///    - Pool factors with F < threshold into error
-///    - Respect min_unpooled_factors constraint
+///    - Respect `min_unpooled_factors` constraint
 /// 5. Calculate final F-ratios and p-values
 pub fn calculate_anova(
     array_data: &Array2<u32>,
@@ -71,12 +71,7 @@ pub fn calculate_anova(
 
     for factor_idx in 0..num_factors {
         let column = array_data.column(factor_idx);
-        let num_levels = column
-            .iter()
-            .copied()
-            .max()
-            .map(|m| m as usize + 1)
-            .unwrap_or(0);
+        let num_levels = column.iter().copied().max().map_or(0, |m| m as usize + 1);
 
         if num_levels == 0 {
             factor_ss.push(0.0);
@@ -113,7 +108,7 @@ pub fn calculate_anova(
     }
 
     // Calculate Error SS
-    let replicates = response_data.first().map(|r| r.len()).unwrap_or(1);
+    let replicates = response_data.first().map_or(1, std::vec::Vec::len);
     let (mut error_ss, mut error_df) = if replicates > 1 {
         // Pure error from replicates
         let pure_error: f64 = response_data

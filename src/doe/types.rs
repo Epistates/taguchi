@@ -5,9 +5,11 @@
 /// Optimization goal for Taguchi analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Default)]
 pub enum OptimizationType {
     /// Maximize the response value.
     /// S/N = -10 * log10(mean(1/y^2))
+    #[default]
     LargerIsBetter,
     /// Minimize the response value.
     /// S/N = -10 * log10(mean(y^2))
@@ -15,12 +17,6 @@ pub enum OptimizationType {
     /// Hit a target value with minimum variance.
     /// S/N = 10 * log10(mean^2/variance)
     NominalIsBest,
-}
-
-impl Default for OptimizationType {
-    fn default() -> Self {
-        Self::LargerIsBetter
-    }
 }
 
 /// Main effect analysis result for a single factor.
@@ -31,7 +27,7 @@ pub struct MainEffect {
     pub factor_index: usize,
     /// Mean response at each level.
     pub level_means: Vec<f64>,
-    /// Effect at each level (level_mean - grand_mean).
+    /// Effect at each level (`level_mean` - `grand_mean`).
     pub level_effects: Vec<f64>,
     /// Range of level means (max - min).
     pub range: f64,
@@ -63,7 +59,7 @@ pub struct ANOVAEntry {
     pub degrees_of_freedom: usize,
     /// Mean square (SS / df).
     pub mean_square: f64,
-    /// F-ratio (MS_factor / MS_error), None if pooled.
+    /// F-ratio (`MS_factor` / `MS_error`), None if pooled.
     pub f_ratio: Option<f64>,
     /// P-value from F-distribution, None if pooled.
     pub p_value: Option<f64>,
@@ -107,7 +103,7 @@ pub struct ConfidenceInterval {
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct OptimalSettings {
-    /// Optimal level for each factor (index by factor_index).
+    /// Optimal level for each factor (index by `factor_index`).
     pub factor_levels: Vec<usize>,
     /// Predicted mean response at optimal settings.
     pub predicted_mean: f64,

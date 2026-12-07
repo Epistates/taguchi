@@ -35,7 +35,7 @@ use crate::oa::{OA, OAParams};
 ///
 /// The Sylvester construction builds Hadamard matrices recursively:
 /// - H₁ = \[1\]
-/// - H_{2n} = \[\[H_n, H_n\], \[H_n, -H_n\]\]
+/// - H₂ₙ = \[\[Hₙ, Hₙ\], \[Hₙ, -Hₙ\]\]
 ///
 /// This is the most efficient construction for binary OAs when the number
 /// of runs is a power of 2.
@@ -114,6 +114,10 @@ impl HadamardSylvester {
     ///
     /// Finds the smallest power of 2 that can accommodate the requested
     /// number of factors.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `factors` is zero or would need more than 2^24 runs.
     ///
     /// # Example
     ///
@@ -235,7 +239,7 @@ impl HadamardSylvester {
         for i in 0..n {
             for j in 0..factors {
                 // Column j+1 in Hadamard matrix -> column j in OA
-                data[[i, j]] = if h[[i, j + 1]] == 1 { 0 } else { 1 };
+                data[[i, j]] = u32::from(h[[i, j + 1]] != 1);
             }
         }
 
@@ -361,6 +365,10 @@ impl HadamardPaley {
 
     /// Find the smallest valid prime p ≡ 3 (mod 4) that can accommodate
     /// the given number of factors.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `factors` is zero or no such prime exists below 2^24.
     ///
     /// # Example
     ///
@@ -536,7 +544,7 @@ impl HadamardPaley {
         for i in 0..n {
             for j in 0..factors {
                 // Column j+1 in Hadamard matrix -> column j in OA
-                data[[i, j]] = if h[[i, j + 1]] == 1 { 0 } else { 1 };
+                data[[i, j]] = u32::from(h[[i, j + 1]] != 1);
             }
         }
 
@@ -768,7 +776,7 @@ mod tests {
             for j in 0..8 {
                 let mut dot_product: i32 = 0;
                 for k in 0..8 {
-                    dot_product += mat[[i, k]] as i32 * mat[[j, k]] as i32;
+                    dot_product += i32::from(mat[[i, k]]) * i32::from(mat[[j, k]]);
                 }
 
                 if i == j {
@@ -798,8 +806,8 @@ mod tests {
                 }
             }
 
-            assert_eq!(plus_count, 4, "Column {} should have 4 ones", j);
-            assert_eq!(minus_count, 4, "Column {} should have 4 minus-ones", j);
+            assert_eq!(plus_count, 4, "Column {j} should have 4 ones");
+            assert_eq!(minus_count, 4, "Column {j} should have 4 minus-ones");
         }
     }
 
@@ -962,7 +970,7 @@ mod tests {
             for j in 0..8 {
                 let mut dot_product: i32 = 0;
                 for k in 0..8 {
-                    dot_product += mat[[i, k]] as i32 * mat[[j, k]] as i32;
+                    dot_product += i32::from(mat[[i, k]]) * i32::from(mat[[j, k]]);
                 }
 
                 if i == j {
@@ -992,8 +1000,8 @@ mod tests {
                 }
             }
 
-            assert_eq!(plus_count, 4, "Column {} should have 4 ones", j);
-            assert_eq!(minus_count, 4, "Column {} should have 4 minus-ones", j);
+            assert_eq!(plus_count, 4, "Column {j} should have 4 ones");
+            assert_eq!(minus_count, 4, "Column {j} should have 4 minus-ones");
         }
     }
 

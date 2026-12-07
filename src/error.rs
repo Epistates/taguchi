@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn test_error_display() {
         let err = Error::NotPrimePower(6);
-        assert!(err.to_string().contains("6"));
+        assert!(err.to_string().contains('6'));
         assert!(err.to_string().contains("prime power"));
 
         let err = Error::DivisionByZero { order: 7 };
@@ -191,7 +191,7 @@ mod tests {
             algorithm: "Bose",
         };
         assert!(err.to_string().contains("10"));
-        assert!(err.to_string().contains("8"));
+        assert!(err.to_string().contains('8'));
         assert!(err.to_string().contains("Bose"));
     }
 

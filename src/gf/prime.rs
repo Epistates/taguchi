@@ -272,7 +272,7 @@ mod tests {
         for i in 1..7u32 {
             let a = GF7::from_value(i);
             let inv = a.inv_element();
-            assert_eq!((a * inv).value(), 1, "Failed for {}", i);
+            assert_eq!((a * inv).value(), 1, "Failed for {i}");
         }
     }
 

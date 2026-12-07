@@ -30,6 +30,10 @@ use crate::oa::OA;
 /// - **L64**: OA(64, 63, 2, 2)
 /// - **L81**: OA(81, 40, 3, 2)
 ///
+/// # Errors
+///
+/// Returns an error if `name` is not one of the standard arrays listed above.
+///
 /// # Example
 ///
 /// ```
@@ -58,13 +62,13 @@ pub fn get_by_name(name: &str) -> Result<OA> {
         "L81" => RaoHamming::new(3, 4).and_then(|c| c.construct(40)),
         "L128" => HadamardSylvester::new(128).and_then(|c| c.construct(127)),
         _ => Err(Error::invalid_params(format!(
-            "Unknown standard array: {}",
-            name
+            "Unknown standard array: {name}"
         ))),
     }
 }
 
 /// List all available standard arrays.
+#[must_use]
 pub fn list_standard_arrays() -> Vec<&'static str> {
     vec![
         "L4", "L8", "L9", "L12", "L16", "L18", "L25", "L27", "L32", "L49", "L50", "L64", "L81",

@@ -60,7 +60,8 @@ impl GfTables {
         // Build multiplication table
         for a in 0..order {
             for b in 0..order {
-                mul[(a * order + b) as usize] = ((a as u64 * b as u64) % order as u64) as u32;
+                mul[(a * order + b) as usize] =
+                    ((u64::from(a) * u64::from(b)) % u64::from(order)) as u32;
             }
         }
 
@@ -254,10 +255,10 @@ fn mod_pow(mut base: u32, mut exp: u32, modulus: u32) -> u32 {
     base %= modulus;
     while exp > 0 {
         if exp & 1 == 1 {
-            result = ((result as u64 * base as u64) % modulus as u64) as u32;
+            result = ((u64::from(result) * u64::from(base)) % u64::from(modulus)) as u32;
         }
         exp >>= 1;
-        base = ((base as u64 * base as u64) % modulus as u64) as u32;
+        base = ((u64::from(base) * u64::from(base)) % u64::from(modulus)) as u32;
     }
     result
 }
@@ -387,13 +388,13 @@ mod tests {
         // Test inverse
         for a in 1..7u32 {
             let inv_a = gf7.inv(a);
-            assert_eq!(gf7.mul(a, inv_a), 1, "a={}, inv={}", a, inv_a);
+            assert_eq!(gf7.mul(a, inv_a), 1, "a={a}, inv={inv_a}");
         }
 
         // Test negation
         for a in 0..7u32 {
             let neg_a = gf7.neg(a);
-            assert_eq!(gf7.add(a, neg_a), 0, "a={}, neg={}", a, neg_a);
+            assert_eq!(gf7.add(a, neg_a), 0, "a={a}, neg={neg_a}");
         }
     }
 
@@ -415,7 +416,7 @@ mod tests {
         // Test that all non-zero elements have inverses
         for a in 1..4u32 {
             let inv_a = gf4.inv(a);
-            assert_eq!(gf4.mul(a, inv_a), 1, "a={}, inv={}", a, inv_a);
+            assert_eq!(gf4.mul(a, inv_a), 1, "a={a}, inv={inv_a}");
         }
     }
 

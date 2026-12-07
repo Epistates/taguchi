@@ -20,7 +20,7 @@ const MIN_SN: f64 = -100.0;
 /// * `target_value` - Target for nominal-is-best (uses mean if None)
 ///
 /// # Returns
-/// * S/N ratio in dB, clamped to [MIN_SN, MAX_SN]
+/// * S/N ratio in dB, clamped to `[MIN_SN, MAX_SN]`
 ///
 /// # Formulas
 /// - Larger-is-better: η = -10 * log₁₀(mean(1/y²))
@@ -105,7 +105,7 @@ pub fn calculate_sn_ratio(
 /// * `target_value` - Target for nominal-is-best (uses mean if None)
 ///
 /// # Returns
-/// * Vector of SNRatioEffect for each factor
+/// * Vector of `SNRatioEffect` for each factor
 pub fn calculate_sn_ratios(
     array_data: &Array2<u32>,
     response_data: &[Vec<f64>],
@@ -124,12 +124,7 @@ pub fn calculate_sn_ratios(
 
     for factor_idx in 0..num_factors {
         let column = array_data.column(factor_idx);
-        let num_levels = column
-            .iter()
-            .copied()
-            .max()
-            .map(|m| m as usize + 1)
-            .unwrap_or(0);
+        let num_levels = column.iter().copied().max().map_or(0, |m| m as usize + 1);
 
         if num_levels == 0 {
             continue;
@@ -163,8 +158,7 @@ pub fn calculate_sn_ratios(
             .iter()
             .enumerate()
             .max_by(|a, b| a.1.partial_cmp(b.1).unwrap_or(std::cmp::Ordering::Equal))
-            .map(|(i, _)| i)
-            .unwrap_or(0);
+            .map_or(0, |(i, _)| i);
 
         effects.push(SNRatioEffect {
             factor_index: factor_idx,
@@ -298,7 +292,7 @@ mod tests {
 
     #[test]
     fn test_sn_with_replicates() {
-        let response_data = vec![
+        let response_data = [
             vec![10.0, 11.0, 12.0], // Run 1 with 3 replicates
             vec![20.0, 21.0, 22.0], // Run 2 with 3 replicates
         ];
