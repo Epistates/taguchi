@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The `python` feature uses PyO3 0.30 and no longer enables PyO3's
+  `extension-module` feature. Builds of the Python extension set
+  `PYO3_BUILD_EXTENSION_MODULE` (maturin does this), and
+  `cargo test --features python` now runs the bindings' tests.
+
+### Security
+
+- PyO3 0.30 fixes RUSTSEC-2025-0020 and RUSTSEC-2026-0177, and
+  crossbeam-epoch 0.9.21 fixes RUSTSEC-2026-0204.
+
 ## [0.2.0] - 2025-01-17
 
 ### Added
