@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The `python` feature builds an importable Python module: the crate also
+  builds as a `cdylib`, and `pyproject.toml` configures maturin
+  (`maturin develop` or `maturin build`). A test builds the wheel, installs it
+  into a fresh virtual environment and calls it.
+
 ### Changed
 
 - The `python` feature uses PyO3 0.30 and no longer enables PyO3's
