@@ -20,6 +20,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `extension-module` feature. Builds of the Python extension set
   `PYO3_BUILD_EXTENSION_MODULE` (maturin does this), and
   `cargo test --features python` now runs the bindings' tests.
+- `IrreduciblePoly::new` panics if the polynomial's degree does not fit in a
+  `u32`, instead of silently truncating it.
+- The iterator returned by `utils::combinations` reports no upper bound in
+  its `size_hint` when the number of combinations does not fit in `usize`,
+  instead of a truncated one.
+
+### Fixed
+
+- `OA::gwlp` returns the generalized wordlength pattern of Xu and Wu (2001).
+  It used to divide by the number of runs N instead of N², so every value
+  after `A_0` was N times too large. For a regular two-level fraction the
+  result now equals the wordlength pattern of its defining relation.
+- `utils::mod_pow` returns correct results for moduli above 2^32. It used to
+  overflow while squaring.
+- `OA::correlation_matrix` no longer overflows when a column's levels sum to
+  more than `u32::MAX`.
+- ANOVA pure error uses each run's own replicate count: the error degrees of
+  freedom are Σ(nᵢ − 1). Before, every run was assumed to have as many
+  replicates as the first, which gave wrong degrees of freedom, F-ratios and
+  p-values for unequal replicates, and ignored replicates entirely when the
+  first run had only one.
+- `DynamicGf::new`, `GfTables::new_prime` and `GfTables::new_extension`
+  return an error for field orders whose square exceeds `u32::MAX` (orders
+  above 65535). They used to panic on overflow in debug builds and build
+  incorrect tables in release builds.
 
 ### Security
 
