@@ -1,0 +1,27 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "taguchi"
+description = "State-of-the-art orthogonal array (Taguchi) library for experimental design"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
+authors = [{ name = "Nick Paterno" }]
+keywords = ["orthogonal-array", "taguchi", "statistics", "design-of-experiments"]
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/epistates/taguchi"
+
+[tool.maturin]
+features = ["python"]
+module-name = "taguchi"

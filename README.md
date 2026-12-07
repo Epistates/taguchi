@@ -133,6 +133,27 @@ For massive arrays, enable the `parallel` feature:
 taguchi = { version = "0.2", features = ["parallel"] }
 ```
 
+## Python
+
+The `python` feature builds a Python module with [maturin](https://www.maturin.rs).
+To install it into the active virtual environment:
+
+```bash
+pip install maturin
+maturin develop --release
+```
+
+To build a wheel instead, run `maturin build --release`; it is written to
+`target/wheels/`. Python 3.9 or newer is supported.
+
+```python
+import taguchi
+
+oa = taguchi.construct(3, 4)           # 3 levels, 4 factors, strength 2
+print(oa.runs, oa.data())              # 9 runs
+mixed = taguchi.construct_mixed([2, 2, 2, 4])
+```
+
 ## Mathematical Background
 
 An orthogonal array $OA(N, k, s, t)$ is an $N \times k$ matrix with entries from a set of $s$ symbols such that in any $N \times t$ subarray, every possible $t$-tuple appears exactly $\lambda = N/s^t$ times.
