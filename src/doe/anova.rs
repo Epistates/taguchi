@@ -45,8 +45,9 @@ impl Default for ANOVAConfig {
 /// 1. Calculate Total SS = Σ(yᵢ - ȳ)²
 /// 2. Calculate Factor SS for each factor using level means
 /// 3. Calculate Error:
-///    - If replicates > 1: Pure error from within-run variance
-///    - If replicates = 1: Residual = Total - Σ Factor SS
+///    - If any run is replicated: pure error `Σᵢ Σⱼ (yᵢⱼ - ȳᵢ)²` with
+///      `Σᵢ (nᵢ - 1)` degrees of freedom, where run i has nᵢ replicates
+///    - Otherwise: Residual = Total - Σ Factor SS
 /// 4. Iterative pooling (if enabled):
 ///    - Pool factors with F < threshold into error
 ///    - Respect `min_unpooled_factors` constraint
@@ -76,18 +77,22 @@ pub fn calculate_anova(
         factor_df.push(df);
     }
 
-    // Calculate Error SS
-    let replicates = response_data.first().map_or(1, std::vec::Vec::len);
-    let (mut error_ss, mut error_df) = if replicates > 1 {
-        // Pure error from replicates
+    // Calculate Error SS. Each run contributes its own nᵢ - 1 degrees of freedom.
+    let pure_error_df: usize = response_data
+        .iter()
+        .map(|reps| reps.len().saturating_sub(1))
+        .sum();
+    let (mut error_ss, mut error_df) = if pure_error_df > 0 {
+        // Pure error from replicates: Σᵢ Σⱼ (yᵢⱼ - ȳᵢ)²
         let pure_error: f64 = response_data
             .iter()
+            .filter(|reps| reps.len() > 1)
             .map(|reps| {
                 let mean = reps.iter().sum::<f64>() / reps.len() as f64;
                 reps.iter().map(|v| (v - mean).powi(2)).sum::<f64>()
             })
             .sum();
-        (pure_error, num_runs * (replicates - 1))
+        (pure_error, pure_error_df)
     } else {
         // Residual error (Total - Sum of factor SS)
         let factor_ss_total: f64 = factor_ss.iter().sum();
@@ -285,6 +290,45 @@ mod tests {
 
         // Total SS = (10-25)² + (20-25)² + (30-25)² + (40-25)² = 225 + 25 + 25 + 225 = 500
         assert!((anova.total_ss - 500.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_anova_unequal_replicates() {
+        // Pure error: SS = Σᵢ Σⱼ (yᵢⱼ - ȳᵢ)², df = Σᵢ (nᵢ - 1).
+        let array_data: Array2<u32> = array![[0, 0], [0, 1], [1, 0], [1, 1],];
+        let config = ANOVAConfig {
+            enable_pooling: false,
+            ..Default::default()
+        };
+
+        // Run means 11, 20, 31, 40.
+        // SS = (1 + 1) + 0 + (1 + 0 + 1) + 0 = 4, df = 1 + 0 + 2 + 0 = 3.
+        let response_data = vec![
+            vec![10.0, 12.0],
+            vec![20.0],
+            vec![30.0, 31.0, 32.0],
+            vec![40.0],
+        ];
+        let run_averages = [11.0, 20.0, 31.0, 40.0];
+        let anova = calculate_anova(&array_data, &run_averages, &response_data, 25.5, &config);
+        assert_eq!(anova.error_df, 3);
+        assert!((anova.error_ss - 4.0).abs() < 1e-10);
+        assert!((anova.error_ms - 4.0 / 3.0).abs() < 1e-10);
+
+        // The first run is unreplicated, the others are not.
+        // Run means 10, 21, 30, 41.
+        // SS = 0 + (1 + 1) + 0 + (1 + 0 + 1) = 4, df = 0 + 1 + 0 + 2 = 3.
+        let response_data = vec![
+            vec![10.0],
+            vec![20.0, 22.0],
+            vec![30.0],
+            vec![40.0, 41.0, 42.0],
+        ];
+        let run_averages = [10.0, 21.0, 30.0, 41.0];
+        let anova = calculate_anova(&array_data, &run_averages, &response_data, 25.5, &config);
+        assert_eq!(anova.error_df, 3);
+        assert!((anova.error_ss - 4.0).abs() < 1e-10);
+        assert!((anova.error_ms - 4.0 / 3.0).abs() < 1e-10);
     }
 
     #[test]
