@@ -106,13 +106,11 @@ impl BoseBush {
 
         // We need GF(q) and GF(2q)
         let field_q = DynamicGf::new(q)?;
-        let _field_2q = DynamicGf::new(2 * q)?;
-
         Ok(Self {
             q,
             _m: m,
             field_q,
-            _field_2q,
+            _field_2q: DynamicGf::new(2 * q)?,
         })
     }
 

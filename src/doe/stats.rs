@@ -79,10 +79,10 @@ pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
     let ln_beta = ln_gamma(a) + ln_gamma(b) - ln_gamma(a + b);
     let front = (x.ln() * a + (1.0 - x).ln() * b - ln_beta).exp() / a;
 
-    // Continued fraction expansion (Lentz's algorithm)
-    let mut f = 1.0;
-    let mut c = 1.0;
-    let mut d = 0.0;
+    // Continued fraction expansion (Lentz's algorithm, with its C and D terms)
+    let mut fraction = 1.0;
+    let mut lentz_c = 1.0;
+    let mut lentz_d = 0.0;
 
     for m in 0..MAX_ITERATIONS {
         let m_f = f64::from(m);
@@ -94,43 +94,43 @@ pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
             (m_f * (b - m_f) * x) / ((a + 2.0 * m_f - 1.0) * (a + 2.0 * m_f))
         };
 
-        d = 1.0 + numerator * d;
-        if d.abs() < EPSILON {
-            d = EPSILON;
+        lentz_d = 1.0 + numerator * lentz_d;
+        if lentz_d.abs() < EPSILON {
+            lentz_d = EPSILON;
         }
-        d = 1.0 / d;
+        lentz_d = 1.0 / lentz_d;
 
-        c = 1.0 + numerator / c;
-        if c.abs() < EPSILON {
-            c = EPSILON;
+        lentz_c = 1.0 + numerator / lentz_c;
+        if lentz_c.abs() < EPSILON {
+            lentz_c = EPSILON;
         }
 
-        f *= d * c;
+        fraction *= lentz_d * lentz_c;
 
         // Odd step: a_{2m+1}
         let numerator =
             -((a + m_f) * (a + b + m_f) * x) / ((a + 2.0 * m_f) * (a + 2.0 * m_f + 1.0));
 
-        d = 1.0 + numerator * d;
-        if d.abs() < EPSILON {
-            d = EPSILON;
+        lentz_d = 1.0 + numerator * lentz_d;
+        if lentz_d.abs() < EPSILON {
+            lentz_d = EPSILON;
         }
-        d = 1.0 / d;
+        lentz_d = 1.0 / lentz_d;
 
-        c = 1.0 + numerator / c;
-        if c.abs() < EPSILON {
-            c = EPSILON;
+        lentz_c = 1.0 + numerator / lentz_c;
+        if lentz_c.abs() < EPSILON {
+            lentz_c = EPSILON;
         }
 
-        let delta = d * c;
-        f *= delta;
+        let delta = lentz_d * lentz_c;
+        fraction *= delta;
 
         if (delta - 1.0).abs() < TOLERANCE {
             break;
         }
     }
 
-    front * f
+    front * fraction
 }
 
 /// Calculate p-value from F-distribution.

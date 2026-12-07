@@ -66,14 +66,14 @@ pub fn verify_strength(oa: &OA, strength: u32) -> Result<VerificationResult> {
 
     // First check all values are in range
     for row in 0..runs {
-        for col in 0..factors {
+        for (col, &level) in levels.iter().enumerate() {
             let val = oa.get(row, col);
-            if val >= levels[col] {
+            if val >= level {
                 issues.push(VerificationIssue::ValueOutOfRange {
                     row,
                     col,
                     value: val,
-                    max: levels[col] - 1,
+                    max: level - 1,
                 });
             }
         }

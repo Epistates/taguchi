@@ -3,9 +3,8 @@
 //! Core types for Taguchi Design of Experiments analysis.
 
 /// Optimization goal for Taguchi analysis.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Default)]
 pub enum OptimizationType {
     /// Maximize the response value.
     /// S/N = -10 * log10(mean(1/y^2))

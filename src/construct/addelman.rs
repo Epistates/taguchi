@@ -73,6 +73,14 @@ pub struct AddelmanKempthorne {
     k: Vec<u32>,
 }
 
+/// Block 2 transformation constants kay, b[], c[] and k[].
+struct TransformConstants {
+    kay: u32,
+    b: Vec<u32>,
+    c: Vec<u32>,
+    k: Vec<u32>,
+}
+
 impl AddelmanKempthorne {
     /// Create a new Addelman-Kempthorne constructor for the given number of levels.
     ///
@@ -118,27 +126,23 @@ impl AddelmanKempthorne {
         let field = DynamicGf::new(q)?;
 
         // Compute the transformation constants
-        let (kay, b, c, k) = Self::compute_constants(&field, q, p)?;
+        let constants = Self::compute_constants(&field, q, p)?;
 
         Ok(Self {
             q,
             _p: p,
             field,
-            kay,
-            b,
-            c,
-            k,
+            kay: constants.kay,
+            b: constants.b,
+            c: constants.c,
+            k: constants.k,
         })
     }
 
     /// Compute the transformation constants kay, b[], c[], k[] for block 2.
     ///
     /// These constants ensure orthogonality between block 1 and block 2 columns.
-    fn compute_constants(
-        field: &DynamicGf,
-        q: u32,
-        p: u32,
-    ) -> Result<(u32, Vec<u32>, Vec<u32>, Vec<u32>)> {
+    fn compute_constants(field: &DynamicGf, q: u32, p: u32) -> Result<TransformConstants> {
         // Find a quadratic non-residue (rootless element) in GF(q)
         // An element x is a quadratic residue if there exists y such that y² = x
         let kay = Self::find_non_residue(field, q)?;
@@ -200,7 +204,12 @@ impl AddelmanKempthorne {
             c[m as usize] = c_m;
         }
 
-        Ok((kay, b, c, k_arr))
+        Ok(TransformConstants {
+            kay,
+            b,
+            c,
+            k: k_arr,
+        })
     }
 
     /// Find a quadratic non-residue in GF(q).

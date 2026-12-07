@@ -340,8 +340,8 @@ fn poly_mul(a: u32, b: u32, p: u32, n: u32, irr_poly: &[u32]) -> u32 {
     // Convert back to integer representation
     let mut result = 0u32;
     let mut pow_p = 1u32;
-    for i in 0..n as usize {
-        result += product[i] * pow_p;
+    for &coef in &product[..n as usize] {
+        result += coef * pow_p;
         pow_p *= p;
     }
 

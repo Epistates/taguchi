@@ -159,14 +159,14 @@ impl OA {
 
         // B_w = (1/N) * sum_{i,j} P_w(dist(row_i, row_j), k, s)
         // where P_w is the Krawtchouk polynomial
-        for w in 1..=k {
+        for (w, b_w) in b.iter_mut().enumerate().skip(1) {
             let mut sum = 0.0;
-            for d in 0..=k {
-                if distances[d] > 0 {
-                    sum += (distances[d] as f64) * krawtchouk(w, d, k, s);
+            for (d, &count) in distances.iter().enumerate() {
+                if count > 0 {
+                    sum += (count as f64) * krawtchouk(w, d, k, s);
                 }
             }
-            b[w] = sum / (n as f64);
+            *b_w = sum / (n as f64);
         }
 
         b

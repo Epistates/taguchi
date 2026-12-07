@@ -189,7 +189,7 @@ impl OABuilder {
         let is_symmetric = levels_vec.len() == 1 || levels_vec.iter().all(|&s| s == levels_vec[0]);
         if is_symmetric {
             let levels = levels_vec[0];
-            return self.auto_select(levels, factors, strength, min_runs);
+            return Self::auto_select(levels, factors, strength, min_runs);
         }
 
         // Handle mixed-level case by finding a suitable base symmetric OA
@@ -198,7 +198,7 @@ impl OABuilder {
         for q in max_s..=256 {
             if crate::utils::is_prime_power(q) && levels_vec.iter().all(|&s| q % s == 0) {
                 // Try to build symmetric OA(N, q^factors, strength)
-                if let Ok(base_oa) = self.auto_select(q, factors, strength, min_runs) {
+                if let Ok(base_oa) = Self::auto_select(q, factors, strength, min_runs) {
                     // Collapse columns to desired levels
                     let mut mixed_oa = base_oa;
                     for (i, &s) in levels_vec.iter().enumerate() {
@@ -219,13 +219,7 @@ impl OABuilder {
     }
 
     /// Automatically select the best construction for the given parameters.
-    fn auto_select(
-        &self,
-        levels: u32,
-        factors: usize,
-        strength: u32,
-        min_runs: usize,
-    ) -> Result<OA> {
+    fn auto_select(levels: u32, factors: usize, strength: u32, min_runs: usize) -> Result<OA> {
         // Check if levels is a prime power
         let prime_power = factor_prime_power(levels);
 

@@ -3,7 +3,7 @@
 //! Calculates sum of squares, F-ratios, p-values, and contribution percentages.
 //! Supports factor pooling for unreplicated designs.
 
-use ndarray::Array2;
+use ndarray::{Array2, ArrayView1};
 
 use super::stats::f_distribution_p_value;
 use super::types::{ANOVAEntry, ANOVAResult};
@@ -70,41 +70,10 @@ pub fn calculate_anova(
     let mut factor_df: Vec<usize> = Vec::with_capacity(num_factors);
 
     for factor_idx in 0..num_factors {
-        let column = array_data.column(factor_idx);
-        let num_levels = column.iter().copied().max().map_or(0, |m| m as usize + 1);
-
-        if num_levels == 0 {
-            factor_ss.push(0.0);
-            factor_df.push(0);
-            continue;
-        }
-
-        // Calculate level sums and counts
-        let mut level_sums: Vec<f64> = vec![0.0; num_levels];
-        let mut level_counts: Vec<usize> = vec![0; num_levels];
-
-        for (run_idx, &level) in column.iter().enumerate() {
-            let level_idx = level as usize;
-            if level_idx < num_levels && run_idx < run_averages.len() {
-                level_sums[level_idx] += run_averages[run_idx];
-                level_counts[level_idx] += 1;
-            }
-        }
-
-        // SS_factor = Σ nⱼ(ȳⱼ - ȳ)²
-        let ss: f64 = (0..num_levels)
-            .map(|i| {
-                if level_counts[i] > 0 {
-                    let level_mean = level_sums[i] / level_counts[i] as f64;
-                    level_counts[i] as f64 * (level_mean - grand_mean).powi(2)
-                } else {
-                    0.0
-                }
-            })
-            .sum();
-
+        let (ss, df) =
+            factor_sum_of_squares(array_data.column(factor_idx), run_averages, grand_mean);
         factor_ss.push(ss);
-        factor_df.push(num_levels - 1);
+        factor_df.push(df);
     }
 
     // Calculate Error SS
@@ -158,7 +127,7 @@ pub fn calculate_anova(
     }
 
     // Calculate final error MS
-    let error_ms = if error_df > 0 {
+    let error_mean_square = if error_df > 0 {
         error_ss / error_df as f64
     } else {
         0.0
@@ -166,8 +135,8 @@ pub fn calculate_anova(
 
     // Calculate F-ratios, p-values, and contribution percentages
     for entry in &mut entries {
-        if !entry.pooled && error_ms > 0.0 && entry.degrees_of_freedom > 0 {
-            let f_ratio = entry.mean_square / error_ms;
+        if !entry.pooled && error_mean_square > 0.0 && entry.degrees_of_freedom > 0 {
+            let f_ratio = entry.mean_square / error_mean_square;
             entry.f_ratio = Some(f_ratio);
 
             // Calculate p-value
@@ -192,10 +161,49 @@ pub fn calculate_anova(
         entries,
         error_ss,
         error_df,
-        error_ms,
+        error_ms: error_mean_square,
         total_ss,
         total_df,
     }
+}
+
+/// Sum of squares and degrees of freedom for one factor.
+///
+/// `SS_factor = Σ nⱼ(ȳⱼ - ȳ)²` over the levels j that appear in `column`.
+fn factor_sum_of_squares(
+    column: ArrayView1<'_, u32>,
+    run_averages: &[f64],
+    grand_mean: f64,
+) -> (f64, usize) {
+    let num_levels = column.iter().copied().max().map_or(0, |m| m as usize + 1);
+
+    if num_levels == 0 {
+        return (0.0, 0);
+    }
+
+    // Calculate level sums and counts
+    let mut level_sums: Vec<f64> = vec![0.0; num_levels];
+    let mut level_counts: Vec<usize> = vec![0; num_levels];
+
+    for (run_idx, &level) in column.iter().enumerate() {
+        let level_idx = level as usize;
+        if level_idx < num_levels && run_idx < run_averages.len() {
+            level_sums[level_idx] += run_averages[run_idx];
+            level_counts[level_idx] += 1;
+        }
+    }
+
+    let ss: f64 = level_sums
+        .iter()
+        .zip(&level_counts)
+        .filter(|&(_, &count)| count > 0)
+        .map(|(&sum, &count)| {
+            let level_mean = sum / count as f64;
+            count as f64 * (level_mean - grand_mean).powi(2)
+        })
+        .sum();
+
+    (ss, num_levels - 1)
 }
 
 /// Pool factors with low F-ratios into error.
@@ -210,13 +218,13 @@ fn pool_factors(
     min_unpooled: usize,
 ) {
     loop {
-        let error_ms = if *error_df > 0 {
+        let error_mean_square = if *error_df > 0 {
             *error_ss / *error_df as f64
         } else {
             break; // Can't pool without error df
         };
 
-        if error_ms <= 0.0 {
+        if error_mean_square <= 0.0 {
             break;
         }
 
@@ -232,7 +240,7 @@ fn pool_factors(
 
         for (idx, entry) in entries.iter().enumerate() {
             if !entry.pooled && entry.degrees_of_freedom > 0 {
-                let f_ratio = entry.mean_square / error_ms;
+                let f_ratio = entry.mean_square / error_mean_square;
                 if f_ratio < pooling_threshold && f_ratio < min_f {
                     min_f = f_ratio;
                     pool_idx = Some(idx);

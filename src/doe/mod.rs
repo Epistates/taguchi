@@ -180,7 +180,7 @@ pub fn analyze(
     // S/N grand mean
     let sn_grand_mean = sn_ratios::calculate_sn_grand_mean(
         response_data,
-        &config.optimization_type,
+        config.optimization_type,
         config.target_value,
     );
 
@@ -194,7 +194,7 @@ pub fn analyze(
     let sn_ratio_effects = sn_ratios::calculate_sn_ratios(
         array_data,
         response_data,
-        &config.optimization_type,
+        config.optimization_type,
         config.target_value,
     );
 
