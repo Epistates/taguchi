@@ -44,7 +44,7 @@
 
 use ndarray::Array2;
 
-use super::Constructor;
+use super::{Constructor, check_factors};
 use crate::error::{Error, Result};
 use crate::gf::DynamicGf;
 use crate::oa::{OA, OAParams};
@@ -70,6 +70,14 @@ pub struct AddelmanKempthorne {
     /// Transformation constant c[m] for m = 0..q-1.
     c: Vec<u32>,
     /// Transformation constant k[m] for m = 0..q-1.
+    k: Vec<u32>,
+}
+
+/// Block 2 transformation constants kay, b[], c[] and k[].
+struct TransformConstants {
+    kay: u32,
+    b: Vec<u32>,
+    c: Vec<u32>,
     k: Vec<u32>,
 }
 
@@ -118,27 +126,23 @@ impl AddelmanKempthorne {
         let field = DynamicGf::new(q)?;
 
         // Compute the transformation constants
-        let (kay, b, c, k) = Self::compute_constants(&field, q, p)?;
+        let constants = Self::compute_constants(&field, q, p)?;
 
         Ok(Self {
             q,
             _p: p,
             field,
-            kay,
-            b,
-            c,
-            k,
+            kay: constants.kay,
+            b: constants.b,
+            c: constants.c,
+            k: constants.k,
         })
     }
 
     /// Compute the transformation constants kay, b[], c[], k[] for block 2.
     ///
     /// These constants ensure orthogonality between block 1 and block 2 columns.
-    fn compute_constants(
-        field: &DynamicGf,
-        q: u32,
-        p: u32,
-    ) -> Result<(u32, Vec<u32>, Vec<u32>, Vec<u32>)> {
+    fn compute_constants(field: &DynamicGf, q: u32, p: u32) -> Result<TransformConstants> {
         // Find a quadratic non-residue (rootless element) in GF(q)
         // An element x is a quadratic residue if there exists y such that y² = x
         let kay = Self::find_non_residue(field, q)?;
@@ -200,7 +204,12 @@ impl AddelmanKempthorne {
             c[m as usize] = c_m;
         }
 
-        Ok((kay, b, c, k_arr))
+        Ok(TransformConstants {
+            kay,
+            b,
+            c,
+            k: k_arr,
+        })
     }
 
     /// Find a quadratic non-residue in GF(q).
@@ -254,14 +263,7 @@ impl AddelmanKempthorne {
     ///
     /// Returns an error if `factors` exceeds `2q + 1`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
-        let max = self.max_factors();
-        if factors > max {
-            return Err(Error::TooManyFactors {
-                factors,
-                max,
-                algorithm: "AddelmanKempthorne",
-            });
-        }
+        let factors_u32 = check_factors(factors, self.max_factors(), "AddelmanKempthorne")?;
 
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
@@ -297,13 +299,11 @@ impl AddelmanKempthorne {
                 // i²
                 let i_sq = i_elem.mul(i_elem.clone());
 
-                for col in 0..factors {
-                    let col_u32 = col as u32;
-
+                for col_u32 in 0..factors_u32 {
                     let value = if col_u32 == 0 {
                         // Column 0: j
                         j
-                    } else if col_u32 <= q - 1 {
+                    } else if col_u32 < q {
                         // Columns 1 to q-1: i + m*j where m = col
                         let m = col_u32;
                         let m_elem = self.field.element(m);
@@ -321,7 +321,7 @@ impl AddelmanKempthorne {
                             .to_u32()
                     };
 
-                    data[[row, col]] = value;
+                    data[[row, col_u32 as usize]] = value;
                 }
             }
         }
@@ -337,17 +337,14 @@ impl AddelmanKempthorne {
                 // kay * i²
                 let kay_i_sq = kay_elem.mul(i_elem.mul(i_elem.clone()));
 
-                for col in 0..factors {
-                    let col_u32 = col as u32;
-
+                for col_u32 in 0..factors_u32 {
                     let value = if col_u32 == 0 {
                         // Column 0: j + b[0] = j (since b[0] = 0)
                         j_elem.add(self.field.element(self.b[0])).to_u32()
-                    } else if col_u32 <= q - 1 {
+                    } else if col_u32 < q {
                         // Columns 1 to q-1: i + m*j + b[m]
-                        let m = col_u32 as usize;
-                        let m_elem = self.field.element(m as u32);
-                        let b_m = self.field.element(self.b[m]);
+                        let m_elem = self.field.element(col_u32);
+                        let b_m = self.field.element(self.b[col_u32 as usize]);
                         i_elem.add(m_elem.mul(j_elem.clone())).add(b_m).to_u32()
                     } else if col_u32 == q {
                         // Column q: i + b[0] (or could use a different constant)
@@ -368,12 +365,12 @@ impl AddelmanKempthorne {
                             .to_u32()
                     };
 
-                    data[[row, col]] = value;
+                    data[[row, col_u32 as usize]] = value;
                 }
             }
         }
 
-        let strength = 2.min(factors as u32);
+        let strength = 2.min(factors_u32);
         let params = OAParams::new(runs, factors, q, strength)?;
         Ok(OA::new(data, params))
     }
@@ -592,8 +589,7 @@ mod tests {
             assert_eq!(
                 counts,
                 [expected_count, expected_count, expected_count],
-                "Column {} should be balanced",
-                col
+                "Column {col} should be balanced"
             );
         }
     }

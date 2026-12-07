@@ -17,36 +17,37 @@ use std::f64::consts::PI;
 ///
 /// # Returns
 /// * ln(Gamma(x))
+#[must_use]
 pub fn ln_gamma(x: f64) -> f64 {
+    // Lanczos approximation coefficients (g=7)
+    const G: f64 = 7.0;
+    const COEFFICIENTS: [f64; 9] = [
+        0.999_999_999_999_809_9,
+        676.520_368_121_885_1,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507_343_278_686_905,
+        -0.138_571_095_265_720_12,
+        9.984_369_578_019_572e-6,
+        1.505_632_735_149_311_6e-7,
+    ];
+
     if x <= 0.0 {
         return f64::INFINITY;
     }
 
-    // Lanczos approximation coefficients (g=7)
-    const G: f64 = 7.0;
-    const COEFFICIENTS: [f64; 9] = [
-        0.999_999_999_999_809_93,
-        676.520_368_121_885_1,
-        -1259.139_216_722_402_8,
-        771.323_428_777_653_13,
-        -176.615_029_162_140_59,
-        12.507_343_278_686_905,
-        -0.138_571_095_265_720_12,
-        9.984_369_578_019_571_6e-6,
-        1.505_632_735_149_311_6e-7,
-    ];
-
     let x = x - 1.0;
     let mut sum = COEFFICIENTS[0];
-    for (i, &c) in COEFFICIENTS.iter().enumerate().skip(1) {
-        sum += c / (x + i as f64);
+    for (i, &c) in (1u32..).zip(&COEFFICIENTS[1..]) {
+        sum += c / (x + f64::from(i));
     }
 
     let t = x + G + 0.5;
     0.5 * (2.0 * PI).ln() + (x + 0.5) * t.ln() - t + sum.ln()
 }
 
-/// Regularized incomplete beta function I_x(a, b).
+/// Regularized incomplete beta function `I_x(a, b)`.
 ///
 /// Uses continued fraction expansion for numerical stability.
 ///
@@ -56,8 +57,13 @@ pub fn ln_gamma(x: f64) -> f64 {
 /// * `b` - Second shape parameter (> 0)
 ///
 /// # Returns
-/// * I_x(a, b) = integral from 0 to x of t^(a-1) * (1-t)^(b-1) dt / B(a,b)
+/// * `I_x(a, b)` = integral from 0 to x of `t^(a-1) * (1-t)^(b-1) dt / B(a, b)`
+#[must_use]
 pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
+    const EPSILON: f64 = 1e-30;
+    const TOLERANCE: f64 = 1e-10;
+    const MAX_ITERATIONS: u32 = 200;
+
     if x <= 0.0 {
         return 0.0;
     }
@@ -73,16 +79,13 @@ pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
     let ln_beta = ln_gamma(a) + ln_gamma(b) - ln_gamma(a + b);
     let front = (x.ln() * a + (1.0 - x).ln() * b - ln_beta).exp() / a;
 
-    // Continued fraction expansion (Lentz's algorithm)
-    let mut f = 1.0;
-    let mut c = 1.0;
-    let mut d = 0.0;
-    const EPSILON: f64 = 1e-30;
-    const TOLERANCE: f64 = 1e-10;
-    const MAX_ITERATIONS: usize = 200;
+    // Continued fraction expansion (Lentz's algorithm, with its C and D terms)
+    let mut fraction = 1.0;
+    let mut lentz_c = 1.0;
+    let mut lentz_d = 0.0;
 
     for m in 0..MAX_ITERATIONS {
-        let m_f = m as f64;
+        let m_f = f64::from(m);
 
         // Even step: a_{2m}
         let numerator = if m == 0 {
@@ -91,43 +94,43 @@ pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
             (m_f * (b - m_f) * x) / ((a + 2.0 * m_f - 1.0) * (a + 2.0 * m_f))
         };
 
-        d = 1.0 + numerator * d;
-        if d.abs() < EPSILON {
-            d = EPSILON;
+        lentz_d = 1.0 + numerator * lentz_d;
+        if lentz_d.abs() < EPSILON {
+            lentz_d = EPSILON;
         }
-        d = 1.0 / d;
+        lentz_d = 1.0 / lentz_d;
 
-        c = 1.0 + numerator / c;
-        if c.abs() < EPSILON {
-            c = EPSILON;
+        lentz_c = 1.0 + numerator / lentz_c;
+        if lentz_c.abs() < EPSILON {
+            lentz_c = EPSILON;
         }
 
-        f *= d * c;
+        fraction *= lentz_d * lentz_c;
 
         // Odd step: a_{2m+1}
         let numerator =
             -((a + m_f) * (a + b + m_f) * x) / ((a + 2.0 * m_f) * (a + 2.0 * m_f + 1.0));
 
-        d = 1.0 + numerator * d;
-        if d.abs() < EPSILON {
-            d = EPSILON;
+        lentz_d = 1.0 + numerator * lentz_d;
+        if lentz_d.abs() < EPSILON {
+            lentz_d = EPSILON;
         }
-        d = 1.0 / d;
+        lentz_d = 1.0 / lentz_d;
 
-        c = 1.0 + numerator / c;
-        if c.abs() < EPSILON {
-            c = EPSILON;
+        lentz_c = 1.0 + numerator / lentz_c;
+        if lentz_c.abs() < EPSILON {
+            lentz_c = EPSILON;
         }
 
-        let delta = d * c;
-        f *= delta;
+        let delta = lentz_d * lentz_c;
+        fraction *= delta;
 
         if (delta - 1.0).abs() < TOLERANCE {
             break;
         }
     }
 
-    front * f
+    front * fraction
 }
 
 /// Calculate p-value from F-distribution.
@@ -141,6 +144,7 @@ pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
 ///
 /// # Returns
 /// * p-value (probability of observing F >= f under null hypothesis)
+#[must_use]
 pub fn f_distribution_p_value(f: f64, df1: usize, df2: usize) -> f64 {
     if f <= 0.0 || df1 == 0 || df2 == 0 {
         return 1.0;
@@ -164,6 +168,7 @@ pub fn f_distribution_p_value(f: f64, df1: usize, df2: usize) -> f64 {
 ///
 /// # Note
 /// For df > 120, uses normal distribution approximation (z-values).
+#[must_use]
 pub fn t_value(confidence: f64, df: usize) -> f64 {
     // Validate confidence level
     if confidence <= 0.0 || confidence >= 1.0 {
@@ -171,9 +176,10 @@ pub fn t_value(confidence: f64, df: usize) -> f64 {
     }
 
     // For large df, use normal distribution (z-values)
-    if df > 120 {
-        return z_value(confidence);
-    }
+    let df = match u32::try_from(df) {
+        Ok(df) if df <= 120 => df,
+        _ => return z_value(confidence),
+    };
 
     // Lookup tables for common confidence levels
     // Two-tailed critical values (alpha/2 in each tail)
@@ -201,9 +207,9 @@ fn z_value(confidence: f64) -> f64 {
 }
 
 /// T-value for 90% confidence interval.
-fn t_value_90(df: usize) -> f64 {
+fn t_value_90(df: u32) -> f64 {
     // Two-tailed, alpha = 0.10, each tail = 0.05
-    const TABLE: [(usize, f64); 30] = [
+    const TABLE: [(u32, f64); 30] = [
         (1, 6.314),
         (2, 2.920),
         (3, 2.353),
@@ -239,9 +245,9 @@ fn t_value_90(df: usize) -> f64 {
 }
 
 /// T-value for 95% confidence interval.
-fn t_value_95(df: usize) -> f64 {
+fn t_value_95(df: u32) -> f64 {
     // Two-tailed, alpha = 0.05, each tail = 0.025
-    const TABLE: [(usize, f64); 30] = [
+    const TABLE: [(u32, f64); 30] = [
         (1, 12.706),
         (2, 4.303),
         (3, 3.182),
@@ -277,9 +283,9 @@ fn t_value_95(df: usize) -> f64 {
 }
 
 /// T-value for 99% confidence interval.
-fn t_value_99(df: usize) -> f64 {
+fn t_value_99(df: u32) -> f64 {
     // Two-tailed, alpha = 0.01, each tail = 0.005
-    const TABLE: [(usize, f64); 30] = [
+    const TABLE: [(u32, f64); 30] = [
         (1, 63.657),
         (2, 9.925),
         (3, 5.841),
@@ -315,7 +321,7 @@ fn t_value_99(df: usize) -> f64 {
 }
 
 /// Look up t-value from table with interpolation.
-fn lookup_t_value(table: &[(usize, f64)], df: usize, infinity_value: f64) -> f64 {
+fn lookup_t_value(table: &[(u32, f64)], df: u32, infinity_value: f64) -> f64 {
     if df == 0 {
         return f64::INFINITY;
     }
@@ -329,7 +335,7 @@ fn lookup_t_value(table: &[(usize, f64)], df: usize, infinity_value: f64) -> f64
             // Linear interpolation between table entries
             let (df_low, t_low) = table[i - 1];
             let (df_high, t_high) = table[i];
-            let ratio = (df - df_low) as f64 / (df_high - df_low) as f64;
+            let ratio = f64::from(df - df_low) / f64::from(df_high - df_low);
             return t_low + ratio * (t_high - t_low);
         }
     }
@@ -400,7 +406,7 @@ mod tests {
         // The continued fraction approximation may have some variance
         let p = f_distribution_p_value(3.71, 3, 10);
         // Allow tolerance of 0.02 for numerical approximation
-        assert!(p < 0.10 && p > 0.02, "Expected p ≈ 0.05, got {}", p);
+        assert!(p < 0.10 && p > 0.02, "Expected p ≈ 0.05, got {p}");
 
         // More lenient check: monotonicity (larger F = smaller p)
         let p_low = f_distribution_p_value(2.0, 3, 10);

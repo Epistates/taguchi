@@ -41,11 +41,10 @@ impl GfTables {
         }
 
         let order = p;
-        let size = (order * order) as usize;
+        let size = table_size(order)?;
 
         let mut add = vec![0u32; size];
         let mut mul = vec![0u32; size];
-        let mut inv = vec![0u32; order as usize];
         let mut neg = vec![0u32; order as usize];
 
         // Build addition table
@@ -57,29 +56,30 @@ impl GfTables {
             neg[a as usize] = if a == 0 { 0 } else { order - a };
         }
 
-        // Build multiplication table
+        // Build multiplication table. a * b < order², which fits in u32.
         for a in 0..order {
             for b in 0..order {
-                mul[(a * order + b) as usize] = ((a as u64 * b as u64) % order as u64) as u32;
+                mul[(a * order + b) as usize] = a * b % order;
             }
         }
 
-        // Build inverse table using extended Euclidean algorithm or Fermat's little theorem
-        inv[0] = 0; // Undefined, but we set to 0 for safety
-        for a in 1..order {
-            // a^(-1) = a^(p-2) mod p (Fermat's little theorem)
-            inv[a as usize] = mod_pow(a, order - 2, order);
-        }
-
-        Ok(Self {
+        let mut tables = Self {
             order,
             characteristic: p,
             degree: 1,
             mul,
             add,
-            inv,
+            // inv[0] is undefined, but we set it to 0 for safety
+            inv: vec![0u32; order as usize],
             neg,
-        })
+        };
+
+        // Build inverse table: a^(-1) = a^(p-2) mod p (Fermat's little theorem)
+        for a in 1..order {
+            tables.inv[a as usize] = tables.pow(a, order - 2);
+        }
+
+        Ok(tables)
     }
 
     /// Create arithmetic tables for a prime power field GF(p^n).
@@ -111,7 +111,7 @@ impl GfTables {
     /// Build tables for an extension field given an irreducible polynomial.
     fn build_extension_tables(p: u32, n: u32, irr_poly: &[u32]) -> Result<Self> {
         let order = p.pow(n);
-        let size = (order * order) as usize;
+        let size = table_size(order)?;
 
         let mut add = vec![0u32; size];
         let mut mul = vec![0u32; size];
@@ -248,18 +248,16 @@ impl GfTables {
     }
 }
 
-/// Modular exponentiation: base^exp mod modulus
-fn mod_pow(mut base: u32, mut exp: u32, modulus: u32) -> u32 {
-    let mut result = 1u32;
-    base %= modulus;
-    while exp > 0 {
-        if exp & 1 == 1 {
-            result = ((result as u64 * base as u64) % modulus as u64) as u32;
-        }
-        exp >>= 1;
-        base = ((base as u64 * base as u64) % modulus as u64) as u32;
-    }
-    result
+/// Number of entries in an order × order table.
+///
+/// The tables are indexed by `a * order + b` in u32, so order² must fit in u32.
+fn table_size(order: u32) -> Result<usize> {
+    order
+        .checked_mul(order)
+        .map(|size| size as usize)
+        .ok_or_else(|| {
+            Error::invalid_params(format!("GF({order}) is too large for arithmetic tables"))
+        })
 }
 
 /// Add two polynomials represented as integers (coefficient-wise mod p).
@@ -342,8 +340,8 @@ fn poly_mul(a: u32, b: u32, p: u32, n: u32, irr_poly: &[u32]) -> u32 {
     // Convert back to integer representation
     let mut result = 0u32;
     let mut pow_p = 1u32;
-    for i in 0..n as usize {
-        result += product[i] * pow_p;
+    for &coef in &product[..n as usize] {
+        result += coef * pow_p;
         pow_p *= p;
     }
 
@@ -387,13 +385,13 @@ mod tests {
         // Test inverse
         for a in 1..7u32 {
             let inv_a = gf7.inv(a);
-            assert_eq!(gf7.mul(a, inv_a), 1, "a={}, inv={}", a, inv_a);
+            assert_eq!(gf7.mul(a, inv_a), 1, "a={a}, inv={inv_a}");
         }
 
         // Test negation
         for a in 0..7u32 {
             let neg_a = gf7.neg(a);
-            assert_eq!(gf7.add(a, neg_a), 0, "a={}, neg={}", a, neg_a);
+            assert_eq!(gf7.add(a, neg_a), 0, "a={a}, neg={neg_a}");
         }
     }
 
@@ -415,7 +413,7 @@ mod tests {
         // Test that all non-zero elements have inverses
         for a in 1..4u32 {
             let inv_a = gf4.inv(a);
-            assert_eq!(gf4.mul(a, inv_a), 1, "a={}, inv={}", a, inv_a);
+            assert_eq!(gf4.mul(a, inv_a), 1, "a={a}, inv={inv_a}");
         }
     }
 
@@ -448,5 +446,12 @@ mod tests {
         assert!(GfTables::new_prime(6).is_err());
         assert!(GfTables::new_extension(6).is_err());
         assert!(GfTables::new_extension(10).is_err());
+    }
+
+    #[test]
+    fn test_order_too_large_for_tables() {
+        // 65537 is prime, but its order² table does not fit in u32 indices.
+        assert!(GfTables::new_prime(65_537).is_err());
+        assert!(GfTables::new_extension(65_537).is_err());
     }
 }

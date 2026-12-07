@@ -8,8 +8,8 @@ use super::types::{ANOVAResult, ConfidenceInterval, MainEffect, OptimalSettings,
 /// Calculate optimal settings based on analysis results.
 ///
 /// Uses the additive model for prediction:
-/// - Predicted mean = grand_mean + Σ(optimal_level_effect)
-/// - Predicted S/N = sn_grand_mean + Σ(optimal_sn - factor_sn_mean)
+/// - Predicted mean = `grand_mean + Σ(optimal_level_effect)`
+/// - Predicted S/N = `sn_grand_mean + Σ(optimal_sn - factor_sn_mean)`
 ///
 /// # Arguments
 /// * `main_effects` - Main effect results for each factor
@@ -21,7 +21,7 @@ use super::types::{ANOVAResult, ConfidenceInterval, MainEffect, OptimalSettings,
 /// * `confidence_level` - Confidence level (e.g., 0.95)
 ///
 /// # Returns
-/// * OptimalSettings with predicted values and confidence interval
+/// * `OptimalSettings` with predicted values and confidence interval
 pub fn predict_optimal(
     main_effects: &[MainEffect],
     sn_ratio_effects: &[SNRatioEffect],
@@ -95,10 +95,10 @@ pub fn predict_optimal(
 /// Uses the effective sample size based on design structure.
 ///
 /// # Formula
-/// CI = ŷ ± t(α, df_error) * sqrt(MS_error / n_eff)
+/// `CI = ŷ ± t(α, df_error) * sqrt(MS_error / n_eff)`
 ///
-/// where n_eff = N / (1 + Σ(ν_i)) for factors used in prediction
-/// and ν_i is degrees of freedom for factor i
+/// where `n_eff = N / (1 + Σ(ν_i))` for factors used in prediction
+/// and `ν_i` is degrees of freedom for factor i
 fn calculate_confidence_interval(
     predicted_mean: f64,
     anova: &ANOVAResult,
@@ -280,7 +280,7 @@ mod tests {
         let ci = optimal.confidence_interval.expect("Should have CI");
 
         // CI should be centered on predicted mean
-        let ci_center = (ci.lower + ci.upper) / 2.0;
+        let ci_center = f64::midpoint(ci.lower, ci.upper);
         assert!((ci_center - optimal.predicted_mean).abs() < 1e-10);
 
         // CI should have the correct confidence level
@@ -316,7 +316,7 @@ mod tests {
         // This test verifies the fix for the critical issue:
         // The additive model should give different results than simple averaging
 
-        let sn_effects = vec![
+        let sn_effects = [
             SNRatioEffect {
                 factor_index: 0,
                 level_sn_ratios: vec![20.0, 30.0], // Mean = 25, optimal = 30
@@ -331,7 +331,7 @@ mod tests {
 
         // Old (incorrect) averaging method:
         // predicted = (30 + 35) / 2 = 32.5
-        let _incorrect_averaging = (30.0 + 35.0) / 2.0;
+        let incorrect_averaging = f64::midpoint(30.0, 35.0);
 
         // New (correct) additive model:
         // sn_grand_mean + (30 - 25) + (35 - 30)
@@ -352,6 +352,6 @@ mod tests {
         assert!((predicted_sn - 37.5).abs() < 1e-10);
 
         // The additive model gives a higher (and more accurate) prediction
-        assert!(predicted_sn > 32.5);
+        assert!(predicted_sn > incorrect_averaging);
     }
 }

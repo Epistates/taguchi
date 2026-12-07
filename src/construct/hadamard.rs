@@ -35,7 +35,7 @@ use crate::oa::{OA, OAParams};
 ///
 /// The Sylvester construction builds Hadamard matrices recursively:
 /// - H₁ = \[1\]
-/// - H_{2n} = \[\[H_n, H_n\], \[H_n, -H_n\]\]
+/// - H₂ₙ = \[\[Hₙ, Hₙ\], \[Hₙ, -Hₙ\]\]
 ///
 /// This is the most efficient construction for binary OAs when the number
 /// of runs is a power of 2.
@@ -114,6 +114,10 @@ impl HadamardSylvester {
     ///
     /// Finds the smallest power of 2 that can accommodate the requested
     /// number of factors.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `factors` is zero or would need more than 2^24 runs.
     ///
     /// # Example
     ///
@@ -235,11 +239,11 @@ impl HadamardSylvester {
         for i in 0..n {
             for j in 0..factors {
                 // Column j+1 in Hadamard matrix -> column j in OA
-                data[[i, j]] = if h[[i, j + 1]] == 1 { 0 } else { 1 };
+                data[[i, j]] = u32::from(h[[i, j + 1]] != 1);
             }
         }
 
-        let strength = 2.min(factors as u32);
+        let strength = u32::try_from(factors).map_or(2, |k| k.min(2));
         let params = OAParams::new(n, factors, 2, strength)?;
         Ok(OA::new(data, params))
     }
@@ -362,6 +366,10 @@ impl HadamardPaley {
     /// Find the smallest valid prime p ≡ 3 (mod 4) that can accommodate
     /// the given number of factors.
     ///
+    /// # Errors
+    ///
+    /// Returns an error if `factors` is zero or no such prime exists below 2^24.
+    ///
     /// # Example
     ///
     /// ```
@@ -376,25 +384,19 @@ impl HadamardPaley {
             return Err(Error::invalid_params("factors must be at least 1"));
         }
 
-        // Find smallest prime p ≡ 3 (mod 4) where p >= factors
-        // Start from factors, find next candidate
-        let mut candidate = factors as u32;
+        // Find smallest prime p ≡ 3 (mod 4) where p >= factors.
+        // A factor count beyond u32 is beyond the search limit as well.
+        if let Ok(start) = u32::try_from(factors) {
+            // Start from factors, adjusted up to be ≡ 3 (mod 4)
+            let mut candidate = start.saturating_add((3 + 4 - start % 4) % 4);
 
-        // Adjust to be ≡ 3 (mod 4)
-        let rem = candidate % 4;
-        if rem != 3 {
-            candidate += (3 + 4 - rem) % 4;
-            if candidate < factors as u32 {
-                candidate += 4;
+            // Search for prime
+            while candidate < (1 << 24) {
+                if crate::utils::is_prime(candidate) && candidate % 4 == 3 {
+                    return Self::new(candidate);
+                }
+                candidate += 4; // Stay ≡ 3 (mod 4)
             }
-        }
-
-        // Search for prime
-        while candidate < (1 << 24) {
-            if crate::utils::is_prime(candidate) && candidate % 4 == 3 {
-                return Self::new(candidate);
-            }
-            candidate += 4; // Stay ≡ 3 (mod 4)
         }
 
         Err(Error::invalid_params(format!(
@@ -444,19 +446,19 @@ impl HadamardPaley {
 
         // Interior (1..n) × (1..n): Q + I
         // Q[i,j] = χ(j-i) where indices are 0..p-1 (shifted by 1 from matrix indices)
-        for i in 1..n {
-            for j in 1..n {
-                // Map matrix indices to field elements
-                let fi = (i - 1) as u32; // 0..p-1
-                let fj = (j - 1) as u32; // 0..p-1
+        for fi in 0..p {
+            for fj in 0..p {
+                // Map field elements to matrix indices 1..n-1
+                let row = fi as usize + 1;
+                let col = fj as usize + 1;
 
                 if fi == fj {
                     // Diagonal: I contribution
-                    h[[i, j]] = 1;
+                    h[[row, col]] = 1;
                 } else {
                     // Off-diagonal: χ(j-i)
                     let diff = (fj + p - fi) % p;
-                    h[[i, j]] = self.legendre(diff);
+                    h[[row, col]] = self.legendre(diff);
                 }
             }
         }
@@ -536,11 +538,11 @@ impl HadamardPaley {
         for i in 0..n {
             for j in 0..factors {
                 // Column j+1 in Hadamard matrix -> column j in OA
-                data[[i, j]] = if h[[i, j + 1]] == 1 { 0 } else { 1 };
+                data[[i, j]] = u32::from(h[[i, j + 1]] != 1);
             }
         }
 
-        let strength = 2.min(factors as u32);
+        let strength = u32::try_from(factors).map_or(2, |k| k.min(2));
         let params = OAParams::new(n, factors, 2, strength)?;
         Ok(OA::new(data, params))
     }
@@ -768,7 +770,7 @@ mod tests {
             for j in 0..8 {
                 let mut dot_product: i32 = 0;
                 for k in 0..8 {
-                    dot_product += mat[[i, k]] as i32 * mat[[j, k]] as i32;
+                    dot_product += i32::from(mat[[i, k]]) * i32::from(mat[[j, k]]);
                 }
 
                 if i == j {
@@ -798,8 +800,8 @@ mod tests {
                 }
             }
 
-            assert_eq!(plus_count, 4, "Column {} should have 4 ones", j);
-            assert_eq!(minus_count, 4, "Column {} should have 4 minus-ones", j);
+            assert_eq!(plus_count, 4, "Column {j} should have 4 ones");
+            assert_eq!(minus_count, 4, "Column {j} should have 4 minus-ones");
         }
     }
 
@@ -962,7 +964,7 @@ mod tests {
             for j in 0..8 {
                 let mut dot_product: i32 = 0;
                 for k in 0..8 {
-                    dot_product += mat[[i, k]] as i32 * mat[[j, k]] as i32;
+                    dot_product += i32::from(mat[[i, k]]) * i32::from(mat[[j, k]]);
                 }
 
                 if i == j {
@@ -992,8 +994,8 @@ mod tests {
                 }
             }
 
-            assert_eq!(plus_count, 4, "Column {} should have 4 ones", j);
-            assert_eq!(minus_count, 4, "Column {} should have 4 minus-ones", j);
+            assert_eq!(plus_count, 4, "Column {j} should have 4 ones");
+            assert_eq!(minus_count, 4, "Column {j} should have 4 minus-ones");
         }
     }
 

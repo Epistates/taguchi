@@ -20,7 +20,7 @@ const MIN_SN: f64 = -100.0;
 /// * `target_value` - Target for nominal-is-best (uses mean if None)
 ///
 /// # Returns
-/// * S/N ratio in dB, clamped to [MIN_SN, MAX_SN]
+/// * S/N ratio in dB, clamped to `[MIN_SN, MAX_SN]`
 ///
 /// # Formulas
 /// - Larger-is-better: η = -10 * log₁₀(mean(1/y²))
@@ -28,7 +28,7 @@ const MIN_SN: f64 = -100.0;
 /// - Nominal-is-best: η = 10 * log₁₀(ȳ²/s²)
 pub fn calculate_sn_ratio(
     values: &[f64],
-    optimization_type: &OptimizationType,
+    optimization_type: OptimizationType,
     target_value: Option<f64>,
 ) -> f64 {
     if values.is_empty() {
@@ -105,11 +105,11 @@ pub fn calculate_sn_ratio(
 /// * `target_value` - Target for nominal-is-best (uses mean if None)
 ///
 /// # Returns
-/// * Vector of SNRatioEffect for each factor
+/// * Vector of `SNRatioEffect` for each factor
 pub fn calculate_sn_ratios(
     array_data: &Array2<u32>,
     response_data: &[Vec<f64>],
-    optimization_type: &OptimizationType,
+    optimization_type: OptimizationType,
     target_value: Option<f64>,
 ) -> Vec<SNRatioEffect> {
     let num_factors = array_data.ncols();
@@ -124,12 +124,7 @@ pub fn calculate_sn_ratios(
 
     for factor_idx in 0..num_factors {
         let column = array_data.column(factor_idx);
-        let num_levels = column
-            .iter()
-            .copied()
-            .max()
-            .map(|m| m as usize + 1)
-            .unwrap_or(0);
+        let num_levels = column.iter().copied().max().map_or(0, |m| m as usize + 1);
 
         if num_levels == 0 {
             continue;
@@ -163,8 +158,7 @@ pub fn calculate_sn_ratios(
             .iter()
             .enumerate()
             .max_by(|a, b| a.1.partial_cmp(b.1).unwrap_or(std::cmp::Ordering::Equal))
-            .map(|(i, _)| i)
-            .unwrap_or(0);
+            .map_or(0, |(i, _)| i);
 
         effects.push(SNRatioEffect {
             factor_index: factor_idx,
@@ -189,7 +183,7 @@ pub fn calculate_sn_ratios(
 /// * Grand mean S/N ratio
 pub fn calculate_sn_grand_mean(
     response_data: &[Vec<f64>],
-    optimization_type: &OptimizationType,
+    optimization_type: OptimizationType,
     target_value: Option<f64>,
 ) -> f64 {
     if response_data.is_empty() {
@@ -212,7 +206,7 @@ mod tests {
     #[test]
     fn test_sn_larger_is_better() {
         let values = vec![10.0, 20.0, 30.0];
-        let sn = calculate_sn_ratio(&values, &OptimizationType::LargerIsBetter, None);
+        let sn = calculate_sn_ratio(&values, OptimizationType::LargerIsBetter, None);
 
         // mean(1/y²) = (1/100 + 1/400 + 1/900) / 3 = 0.00481...
         // η = -10 * log₁₀(0.00481) ≈ 23.18
@@ -222,7 +216,7 @@ mod tests {
     #[test]
     fn test_sn_smaller_is_better() {
         let values = vec![1.0, 2.0, 3.0];
-        let sn = calculate_sn_ratio(&values, &OptimizationType::SmallerIsBetter, None);
+        let sn = calculate_sn_ratio(&values, OptimizationType::SmallerIsBetter, None);
 
         // mean(y²) = (1 + 4 + 9) / 3 = 4.667
         // η = -10 * log₁₀(4.667) ≈ -6.69
@@ -232,7 +226,7 @@ mod tests {
     #[test]
     fn test_sn_nominal_is_best() {
         let values = vec![9.0, 10.0, 11.0];
-        let sn = calculate_sn_ratio(&values, &OptimizationType::NominalIsBest, Some(10.0));
+        let sn = calculate_sn_ratio(&values, OptimizationType::NominalIsBest, Some(10.0));
 
         // mean = 10, variance = 0.667
         // η = 10 * log₁₀(100 / 0.667) ≈ 21.76
@@ -242,15 +236,15 @@ mod tests {
     #[test]
     fn test_sn_edge_cases() {
         // All zeros for larger-is-better
-        let sn = calculate_sn_ratio(&[0.0, 0.0], &OptimizationType::LargerIsBetter, None);
+        let sn = calculate_sn_ratio(&[0.0, 0.0], OptimizationType::LargerIsBetter, None);
         assert_eq!(sn, MIN_SN);
 
         // All zeros for smaller-is-better
-        let sn = calculate_sn_ratio(&[0.0, 0.0], &OptimizationType::SmallerIsBetter, None);
+        let sn = calculate_sn_ratio(&[0.0, 0.0], OptimizationType::SmallerIsBetter, None);
         assert_eq!(sn, MAX_SN);
 
         // Perfect for nominal-is-best
-        let sn = calculate_sn_ratio(&[10.0, 10.0], &OptimizationType::NominalIsBest, Some(10.0));
+        let sn = calculate_sn_ratio(&[10.0, 10.0], OptimizationType::NominalIsBest, Some(10.0));
         assert_eq!(sn, MAX_SN);
     }
 
@@ -263,7 +257,7 @@ mod tests {
         let effects = calculate_sn_ratios(
             &array_data,
             &response_data,
-            &OptimizationType::LargerIsBetter,
+            OptimizationType::LargerIsBetter,
             None,
         );
 
@@ -284,13 +278,13 @@ mod tests {
         let response_data = vec![vec![10.0], vec![20.0], vec![30.0], vec![40.0]];
 
         let grand_mean =
-            calculate_sn_grand_mean(&response_data, &OptimizationType::LargerIsBetter, None);
+            calculate_sn_grand_mean(&response_data, OptimizationType::LargerIsBetter, None);
 
         // Calculate individual S/N ratios and average
-        let sn1 = calculate_sn_ratio(&[10.0], &OptimizationType::LargerIsBetter, None);
-        let sn2 = calculate_sn_ratio(&[20.0], &OptimizationType::LargerIsBetter, None);
-        let sn3 = calculate_sn_ratio(&[30.0], &OptimizationType::LargerIsBetter, None);
-        let sn4 = calculate_sn_ratio(&[40.0], &OptimizationType::LargerIsBetter, None);
+        let sn1 = calculate_sn_ratio(&[10.0], OptimizationType::LargerIsBetter, None);
+        let sn2 = calculate_sn_ratio(&[20.0], OptimizationType::LargerIsBetter, None);
+        let sn3 = calculate_sn_ratio(&[30.0], OptimizationType::LargerIsBetter, None);
+        let sn4 = calculate_sn_ratio(&[40.0], OptimizationType::LargerIsBetter, None);
 
         let expected = (sn1 + sn2 + sn3 + sn4) / 4.0;
         assert!((grand_mean - expected).abs() < 1e-10);
@@ -298,13 +292,13 @@ mod tests {
 
     #[test]
     fn test_sn_with_replicates() {
-        let response_data = vec![
+        let response_data = [
             vec![10.0, 11.0, 12.0], // Run 1 with 3 replicates
             vec![20.0, 21.0, 22.0], // Run 2 with 3 replicates
         ];
 
-        let sn1 = calculate_sn_ratio(&response_data[0], &OptimizationType::LargerIsBetter, None);
-        let sn2 = calculate_sn_ratio(&response_data[1], &OptimizationType::LargerIsBetter, None);
+        let sn1 = calculate_sn_ratio(&response_data[0], OptimizationType::LargerIsBetter, None);
+        let sn2 = calculate_sn_ratio(&response_data[1], OptimizationType::LargerIsBetter, None);
 
         // S/N for run 2 should be higher (larger values)
         assert!(sn2 > sn1);

@@ -77,8 +77,8 @@
 //! ### Optimal Settings
 //!
 //! Predicts performance at optimal factor levels using the additive model:
-//! - Predicted mean = grand_mean + Σ(optimal_level_effects)
-//! - Predicted S/N = sn_grand_mean + Σ(optimal_sn - factor_sn_mean)
+//! - Predicted mean = `grand_mean + Σ(optimal_level_effects)`
+//! - Predicted S/N = `sn_grand_mean + Σ(optimal_sn - factor_sn_mean)`
 
 mod anova;
 mod main_effects;
@@ -106,10 +106,10 @@ use crate::oa::OA;
 /// * `config` - Analysis configuration
 ///
 /// # Returns
-/// * Complete DOEAnalysis result or error
+/// * Complete `DOEAnalysis` result or error
 ///
 /// # Errors
-/// * If response_data length doesn't match OA runs
+/// * If `response_data` length doesn't match OA runs
 /// * If any run has empty response data
 ///
 /// # Example
@@ -180,7 +180,7 @@ pub fn analyze(
     // S/N grand mean
     let sn_grand_mean = sn_ratios::calculate_sn_grand_mean(
         response_data,
-        &config.optimization_type,
+        config.optimization_type,
         config.target_value,
     );
 
@@ -194,7 +194,7 @@ pub fn analyze(
     let sn_ratio_effects = sn_ratios::calculate_sn_ratios(
         array_data,
         response_data,
-        &config.optimization_type,
+        config.optimization_type,
         config.target_value,
     );
 

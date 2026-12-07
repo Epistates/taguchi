@@ -63,7 +63,7 @@
 //! - `serde`: Enable serialization/deserialization of OA structures
 //! - `parallel`: Enable parallel construction using rayon
 //! - `stats`: Enable statistical analysis utilities
-//! - `python`: Enable Python bindings via PyO3
+//! - `python`: Enable Python bindings via `PyO3`
 
 #![warn(missing_docs)]
 #![warn(clippy::all)]

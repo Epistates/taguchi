@@ -66,14 +66,14 @@ pub fn verify_strength(oa: &OA, strength: u32) -> Result<VerificationResult> {
 
     // First check all values are in range
     for row in 0..runs {
-        for col in 0..factors {
+        for (col, &level) in levels.iter().enumerate() {
             let val = oa.get(row, col);
-            if val >= levels[col] {
+            if val >= level {
                 issues.push(VerificationIssue::ValueOutOfRange {
                     row,
                     col,
                     value: val,
-                    max: levels[col] - 1,
+                    max: level - 1,
                 });
             }
         }
@@ -157,8 +157,12 @@ pub fn verify_strength(oa: &OA, strength: u32) -> Result<VerificationResult> {
 /// Compute the actual strength of an orthogonal array.
 ///
 /// This finds the highest value of t for which the array is balanced.
+///
+/// # Errors
+///
+/// Returns an error if [`verify_strength`] fails for any strength checked.
 pub fn compute_strength(oa: &OA, max_check: u32) -> Result<u32> {
-    let max_t = max_check.min(oa.factors() as u32);
+    let max_t = u32::try_from(oa.factors()).map_or(max_check, |k| max_check.min(k));
 
     for t in (1..=max_t).rev() {
         let result = verify_strength(oa, t)?;

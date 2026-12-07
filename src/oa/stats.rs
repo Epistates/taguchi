@@ -122,8 +122,12 @@ impl OA {
     /// Compute the Generalized Word Length Pattern (GWLP) for resolution analysis.
     ///
     /// This is a SOTA metric for evaluating the quality of non-regular designs.
-    /// For strength t, B_1 = B_2 = ... = B_t = 0.
+    /// For strength t, `B_1 = B_2 = ... = B_t = 0`.
     /// Note: This implementation currently only supports symmetric OAs for GWLP.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the array is not symmetric.
     #[must_use]
     pub fn gwlp(&self) -> Vec<f64> {
         assert!(
@@ -133,7 +137,7 @@ impl OA {
 
         let n = self.runs();
         let k = self.factors();
-        let s = self.levels() as f64;
+        let s = f64::from(self.levels());
 
         let mut b = vec![0.0; k + 1];
         b[0] = 1.0;
@@ -155,29 +159,30 @@ impl OA {
 
         // B_w = (1/N) * sum_{i,j} P_w(dist(row_i, row_j), k, s)
         // where P_w is the Krawtchouk polynomial
-        for w in 1..=k {
+        for (w, b_w) in b.iter_mut().enumerate().skip(1) {
             let mut sum = 0.0;
-            for d in 0..=k {
-                if distances[d] > 0 {
-                    sum += (distances[d] as f64) * krawtchouk(w, d, k, s);
+            for (d, &count) in distances.iter().enumerate() {
+                if count > 0 {
+                    sum += (count as f64) * krawtchouk(w, d, k, s);
                 }
             }
-            b[w] = sum / (n as f64);
+            *b_w = sum / (n as f64);
         }
 
         b
     }
 }
 
-/// Compute the Krawtchouk polynomial P_w(d; k, s).
+/// Compute the Krawtchouk polynomial `P_w(d; k, s)`.
 fn krawtchouk(w: usize, d: usize, k: usize, s: f64) -> f64 {
+    // P_w(d) = Σ_j (-1)^j (s-1)^(w-j) C(d, j) C(k-d, w-j), summed from j = w down
+    // to 0 so that (s-1)^(w-j) builds up one factor per step.
     let mut sum = 0.0;
-    for j in 0..=w {
-        let term = (-1.0f64).powi(j as i32)
-            * (s - 1.0).powi((w - j) as i32)
-            * binomial_f64(d, j)
-            * binomial_f64(k - d, w - j);
-        sum += term;
+    let mut power = 1.0;
+    for j in (0..=w).rev() {
+        let sign = if j % 2 == 0 { 1.0 } else { -1.0 };
+        sum += sign * power * binomial_f64(d, j) * binomial_f64(k - d, w - j);
+        power *= s - 1.0;
     }
     sum
 }
@@ -199,7 +204,20 @@ fn binomial_f64(n: usize, k: usize) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use super::krawtchouk;
     use crate::OABuilder;
+
+    #[test]
+    fn test_krawtchouk_known_values() {
+        // P_0 = 1
+        assert!((krawtchouk(0, 2, 4, 3.0) - 1.0).abs() < 1e-12);
+        // P_1(d; k, s) = (s-1)(k-d) - d
+        assert!((krawtchouk(1, 1, 4, 3.0) - 5.0).abs() < 1e-12);
+        assert!((krawtchouk(1, 3, 5, 2.0) - (-1.0)).abs() < 1e-12);
+        // Binary P_2(d; k) = C(k-d, 2) - d(k-d) + C(d, 2)
+        assert!((krawtchouk(2, 1, 4, 2.0) - 0.0).abs() < 1e-12);
+        assert!((krawtchouk(2, 0, 4, 2.0) - 6.0).abs() < 1e-12);
+    }
 
     #[test]
     fn test_balance_report() {
@@ -220,7 +238,9 @@ mod tests {
         // Strength 2 OA should have zero off-diagonal correlation
         for i in 0..oa.factors() {
             for j in 0..oa.factors() {
-                if i != j {
+                if i == j {
+                    assert!((corr[[i, j]] - 1.0).abs() < 1e-10);
+                } else {
                     assert!(
                         corr[[i, j]].abs() < 1e-10,
                         "Corr between {} and {} is {}",
@@ -228,8 +248,6 @@ mod tests {
                         j,
                         corr[[i, j]]
                     );
-                } else {
-                    assert!((corr[[i, j]] - 1.0).abs() < 1e-10);
                 }
             }
         }

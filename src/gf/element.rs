@@ -118,7 +118,7 @@ impl DynamicGf {
     /// Evaluate a polynomial at multiple points efficiently.
     ///
     /// This uses Horner's method optimized for batch processing.
-    /// - `coeffs`: Polynomial coefficients [a_0, a_1, ..., a_n] for a_0 + a_1*x + ...
+    /// - `coeffs`: Polynomial coefficients `[a_0, a_1, ..., a_n]` for `a_0 + a_1*x + ...`
     /// - `points`: Points x to evaluate at.
     /// - `results`: Mutable slice to store results.
     ///
@@ -153,6 +153,10 @@ impl DynamicGf {
     /// Perform bulk linear transformation: y = a*x + b
     ///
     /// Computes `results[i] = a * points[i] + b` for all i.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `points.len() != results.len()`.
     pub fn bulk_linear_transform(&self, a: u32, b: u32, points: &[u32], results: &mut [u32]) {
         assert_eq!(points.len(), results.len());
 
@@ -488,12 +492,12 @@ mod tests {
     #[test]
     fn test_display() {
         let gf7 = DynamicGf::new(7).unwrap();
-        assert_eq!(format!("{}", gf7), "GF(7)");
+        assert_eq!(format!("{gf7}"), "GF(7)");
 
         let gf9 = DynamicGf::new(9).unwrap();
-        assert_eq!(format!("{}", gf9), "GF(3^2)");
+        assert_eq!(format!("{gf9}"), "GF(3^2)");
 
         let elem = gf7.element(5);
-        assert_eq!(format!("{}", elem), "5");
+        assert_eq!(format!("{elem}"), "5");
     }
 }

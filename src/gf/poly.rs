@@ -5,8 +5,8 @@
 //!
 //! An irreducible polynomial of degree n over GF(p) is required to construct
 //! GF(p^n). The polynomial is represented as a vector of coefficients
-//! [c_0, c_1, ..., c_{n-1}] where the polynomial is:
-//! x^n + c_{n-1}*x^{n-1} + ... + c_1*x + c_0
+//! `[c_0, c_1, ..., c_{n-1}]` where the polynomial is:
+//! `x^n + c_{n-1}*x^{n-1} + ... + c_1*x + c_0`
 //!
 //! Note: The leading coefficient (for x^n) is always 1 and is implicit.
 
@@ -17,17 +17,21 @@ pub struct IrreduciblePoly {
     pub p: u32,
     /// The degree of the polynomial.
     pub n: u32,
-    /// Coefficients [c_0, c_1, ..., c_{n-1}] for x^n + c_{n-1}*x^{n-1} + ... + c_0
+    /// Coefficients `[c_0, c_1, ..., c_{n-1}]` for `x^n + c_{n-1}*x^{n-1} + ... + c_0`
     pub coeffs: Vec<u32>,
 }
 
 impl IrreduciblePoly {
     /// Create a new irreducible polynomial.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the degree (`coeffs.len()`) does not fit in `u32`.
     #[must_use]
     pub fn new(p: u32, coeffs: Vec<u32>) -> Self {
         Self {
             p,
-            n: coeffs.len() as u32,
+            n: u32::try_from(coeffs.len()).expect("polynomial degree must fit in u32"),
             coeffs,
         }
     }
@@ -43,7 +47,7 @@ impl IrreduciblePoly {
 ///
 /// These are carefully chosen primitive polynomials (when possible) for
 /// common field orders. The coefficients represent the polynomial
-/// x^n + c_{n-1}*x^{n-1} + ... + c_1*x + c_0 where the vector is [c_0, c_1, ..., c_{n-1}].
+/// `x^n + c_{n-1}*x^{n-1} + ... + c_1*x + c_0` where the vector is `[c_0, c_1, ..., c_{n-1}]`.
 pub static IRREDUCIBLE_POLYS: &[(u32, u32, &[u32])] = &[
     // GF(2^n) - Binary extension fields
     // x^2 + x + 1

@@ -67,19 +67,17 @@ impl OAParams {
 
         if strength as usize > factors {
             return Err(Error::invalid_params(format!(
-                "strength {} cannot exceed factors {}",
-                strength, factors
+                "strength {strength} cannot exceed factors {factors}"
             )));
         }
 
         let s_to_t = (levels as usize)
             .checked_pow(strength)
-            .ok_or_else(|| Error::invalid_params(format!("{}^{} overflows", levels, strength)))?;
+            .ok_or_else(|| Error::invalid_params(format!("{levels}^{strength} overflows")))?;
 
         if runs % s_to_t != 0 {
             return Err(Error::invalid_params(format!(
-                "runs {} must be divisible by levels^strength = {}^{} = {}",
-                runs, levels, strength, s_to_t
+                "runs {runs} must be divisible by levels^strength = {levels}^{strength} = {s_to_t}"
             )));
         }
 
@@ -92,6 +90,13 @@ impl OAParams {
     }
 
     /// Create new mixed-level OA parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - `levels` is empty
+    /// - any factor has fewer than 2 levels
+    /// - strength exceeds factors
     pub fn new_mixed(runs: usize, levels: Vec<u32>, strength: u32) -> Result<Self> {
         let factors = levels.len();
         if factors == 0 {
@@ -101,16 +106,14 @@ impl OAParams {
         for (i, &s) in levels.iter().enumerate() {
             if s < 2 {
                 return Err(Error::invalid_params(format!(
-                    "levels for factor {} must be at least 2, got {}",
-                    i, s
+                    "levels for factor {i} must be at least 2, got {s}"
                 )));
             }
         }
 
         if strength as usize > factors {
             return Err(Error::invalid_params(format!(
-                "strength {} cannot exceed factors {}",
-                strength, factors
+                "strength {strength} cannot exceed factors {factors}"
             )));
         }
 
@@ -157,6 +160,14 @@ impl OAParams {
     }
 
     /// Validate that these parameters are internally consistent.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - factors does not match the number of levels
+    /// - strength exceeds factors
+    /// - any factor has fewer than 2 levels
+    /// - runs is not divisible by the levels of every factor
     pub fn validate(&self) -> Result<()> {
         if self.factors != self.levels.len() {
             return Err(Error::invalid_params("factors must match levels length"));
@@ -173,8 +184,7 @@ impl OAParams {
         for (i, &s) in self.levels.iter().enumerate() {
             if s < 2 {
                 return Err(Error::invalid_params(format!(
-                    "level for factor {} is < 2",
-                    i
+                    "level for factor {i} is < 2"
                 )));
             }
             if self.runs % (s as usize) != 0 {
@@ -211,7 +221,7 @@ impl fmt::Display for OAParams {
                     if k == 1 {
                         s.to_string()
                     } else {
-                        format!("{}^{}", s, k)
+                        format!("{s}^{k}")
                     }
                 })
                 .collect();
@@ -418,7 +428,8 @@ impl OA {
             runs: self.runs(),
             factors: new_factors,
             levels: new_levels,
-            strength: self.strength().min(new_factors as u32),
+            strength: u32::try_from(new_factors)
+                .map_or(self.strength(), |k| self.strength().min(k)),
         };
 
         Self::new(new_data, new_params)
@@ -482,8 +493,7 @@ impl OA {
 
         if old_levels % new_levels != 0 {
             return Err(Error::invalid_params(format!(
-                "new levels {} must divide old levels {}",
-                new_levels, old_levels
+                "new levels {new_levels} must divide old levels {old_levels}"
             )));
         }
 
@@ -511,7 +521,7 @@ impl fmt::Display for OA {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "{}", self.params)?;
         for row in self.data.rows() {
-            let row_str: Vec<String> = row.iter().map(|v| v.to_string()).collect();
+            let row_str: Vec<String> = row.iter().map(std::string::ToString::to_string).collect();
             writeln!(f, "  {}", row_str.join(" "))?;
         }
         Ok(())
@@ -576,6 +586,6 @@ mod tests {
     #[test]
     fn test_display() {
         let params = OAParams::new(4, 3, 2, 2).unwrap();
-        assert_eq!(format!("{}", params), "OA(4, 3, 2, 2)");
+        assert_eq!(format!("{params}"), "OA(4, 3, 2, 2)");
     }
 }
