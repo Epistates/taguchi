@@ -34,7 +34,7 @@
 
 use ndarray::Array2;
 
-use super::Constructor;
+use super::{Constructor, check_factors};
 use crate::error::{Error, Result};
 use crate::gf::DynamicGf;
 use crate::oa::{OA, OAParams};
@@ -165,14 +165,7 @@ impl Constructor for RaoHamming {
     }
 
     fn construct(&self, factors: usize) -> Result<OA> {
-        let max = self.max_factors();
-        if factors > max {
-            return Err(Error::TooManyFactors {
-                factors,
-                max,
-                algorithm: "RaoHamming",
-            });
-        }
+        let factors_u32 = check_factors(factors, self.max_factors(), "RaoHamming")?;
 
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
@@ -189,10 +182,13 @@ impl Constructor for RaoHamming {
         // Each row of the OA is a linear combination of the generator matrix rows.
         // Or equivalently, row r of OA has entry (r_vec · col_j) at column j,
         // where r_vec is the q-ary representation of r.
-        for row_idx in 0..runs {
+        // runs = q^m, so every row index fits in u32
+        for row_u32 in 0..q.pow(self.m) {
+            let row_idx = row_u32 as usize;
+
             // q-ary representation of row_idx
             let mut r_vec = Vec::with_capacity(m);
-            let mut temp = row_idx as u32;
+            let mut temp = row_u32;
             for _ in 0..m {
                 r_vec.push(temp % q);
                 temp /= q;
@@ -211,7 +207,7 @@ impl Constructor for RaoHamming {
             }
         }
 
-        let strength = 2.min(factors as u32);
+        let strength = 2.min(factors_u32);
         let params = OAParams::new(runs, factors, q, strength)?;
         Ok(OA::new(data, params))
     }

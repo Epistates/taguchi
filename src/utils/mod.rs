@@ -170,10 +170,11 @@ impl Iterator for CombinationIterator {
         if self.finished {
             (0, Some(0))
         } else {
-            // This is an approximation; exact count would require more computation
-            let count =
-                binomial(self.n as u64, self.k as u64).unwrap_or(usize::MAX as u64) as usize;
-            (0, Some(count))
+            // This is an approximation; exact count would require more computation.
+            // A count that overflows u64 or usize leaves the upper bound unknown.
+            let count = binomial(self.n as u64, self.k as u64)
+                .and_then(|count| usize::try_from(count).ok());
+            (0, count)
         }
     }
 }

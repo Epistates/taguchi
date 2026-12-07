@@ -162,7 +162,7 @@ pub fn verify_strength(oa: &OA, strength: u32) -> Result<VerificationResult> {
 ///
 /// Returns an error if [`verify_strength`] fails for any strength checked.
 pub fn compute_strength(oa: &OA, max_check: u32) -> Result<u32> {
-    let max_t = max_check.min(oa.factors() as u32);
+    let max_t = u32::try_from(oa.factors()).map_or(max_check, |k| max_check.min(k));
 
     for t in (1..=max_t).rev() {
         let result = verify_strength(oa, t)?;

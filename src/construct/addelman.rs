@@ -44,7 +44,7 @@
 
 use ndarray::Array2;
 
-use super::Constructor;
+use super::{Constructor, check_factors};
 use crate::error::{Error, Result};
 use crate::gf::DynamicGf;
 use crate::oa::{OA, OAParams};
@@ -254,14 +254,7 @@ impl AddelmanKempthorne {
     ///
     /// Returns an error if `factors` exceeds `2q + 1`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
-        let max = self.max_factors();
-        if factors > max {
-            return Err(Error::TooManyFactors {
-                factors,
-                max,
-                algorithm: "AddelmanKempthorne",
-            });
-        }
+        let factors_u32 = check_factors(factors, self.max_factors(), "AddelmanKempthorne")?;
 
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
@@ -297,9 +290,7 @@ impl AddelmanKempthorne {
                 // i²
                 let i_sq = i_elem.mul(i_elem.clone());
 
-                for col in 0..factors {
-                    let col_u32 = col as u32;
-
+                for col_u32 in 0..factors_u32 {
                     let value = if col_u32 == 0 {
                         // Column 0: j
                         j
@@ -321,7 +312,7 @@ impl AddelmanKempthorne {
                             .to_u32()
                     };
 
-                    data[[row, col]] = value;
+                    data[[row, col_u32 as usize]] = value;
                 }
             }
         }
@@ -337,17 +328,14 @@ impl AddelmanKempthorne {
                 // kay * i²
                 let kay_i_sq = kay_elem.mul(i_elem.mul(i_elem.clone()));
 
-                for col in 0..factors {
-                    let col_u32 = col as u32;
-
+                for col_u32 in 0..factors_u32 {
                     let value = if col_u32 == 0 {
                         // Column 0: j + b[0] = j (since b[0] = 0)
                         j_elem.add(self.field.element(self.b[0])).to_u32()
                     } else if col_u32 < q {
                         // Columns 1 to q-1: i + m*j + b[m]
-                        let m = col_u32 as usize;
-                        let m_elem = self.field.element(m as u32);
-                        let b_m = self.field.element(self.b[m]);
+                        let m_elem = self.field.element(col_u32);
+                        let b_m = self.field.element(self.b[col_u32 as usize]);
                         i_elem.add(m_elem.mul(j_elem.clone())).add(b_m).to_u32()
                     } else if col_u32 == q {
                         // Column q: i + b[0] (or could use a different constant)
@@ -368,12 +356,12 @@ impl AddelmanKempthorne {
                             .to_u32()
                     };
 
-                    data[[row, col]] = value;
+                    data[[row, col_u32 as usize]] = value;
                 }
             }
         }
 
-        let strength = 2.min(factors as u32);
+        let strength = 2.min(factors_u32);
         let params = OAParams::new(runs, factors, q, strength)?;
         Ok(OA::new(data, params))
     }

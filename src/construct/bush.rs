@@ -39,7 +39,7 @@
 
 use ndarray::Array2;
 
-use super::Constructor;
+use super::{Constructor, check_factors};
 use crate::error::{Error, Result};
 use crate::gf::DynamicGf;
 use crate::oa::{OA, OAParams};
@@ -143,14 +143,7 @@ impl Bush {
     ///
     /// Returns an error if `factors` exceeds `q + 1`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
-        let max = self.max_factors();
-        if factors > max {
-            return Err(Error::TooManyFactors {
-                factors,
-                max,
-                algorithm: "Bush",
-            });
-        }
+        let factors_u32 = check_factors(factors, self.max_factors(), "Bush")?;
 
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
@@ -175,15 +168,15 @@ impl Bush {
         // Pre-allocate buffer for results
         let mut results = vec![0u32; factors];
         // Column indices as points to evaluate
-        let points: Vec<u32> = (0..factors as u32).collect();
+        let points: Vec<u32> = (0..factors_u32).collect();
 
-        for row in 0..runs {
+        // runs = q^t, so every row index fits in u32
+        for row_u32 in 0..q.pow(t) {
+            let row = row_u32 as usize;
+
             // Extract polynomial coefficients from row index
-            // ... (keep existing coeff extraction logic or optimize it too)
-            // Actually, let's just optimize the evaluation part first
-
             let mut coeffs = Vec::with_capacity(t as usize);
-            let mut temp_row = row as u32;
+            let mut temp_row = row_u32;
             for _ in 0..t {
                 coeffs.push(temp_row % q);
                 temp_row /= q;
@@ -212,7 +205,7 @@ impl Bush {
         }
 
         // Actual strength is min(t, factors) since we can't claim more strength than columns
-        let actual_strength = t.min(factors as u32);
+        let actual_strength = t.min(factors_u32);
         let params = OAParams::new(runs, factors, q, actual_strength)?;
         Ok(OA::new(data, params))
     }

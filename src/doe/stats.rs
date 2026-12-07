@@ -39,8 +39,8 @@ pub fn ln_gamma(x: f64) -> f64 {
 
     let x = x - 1.0;
     let mut sum = COEFFICIENTS[0];
-    for (i, &c) in COEFFICIENTS.iter().enumerate().skip(1) {
-        sum += c / (x + i as f64);
+    for (i, &c) in (1u32..).zip(&COEFFICIENTS[1..]) {
+        sum += c / (x + f64::from(i));
     }
 
     let t = x + G + 0.5;
@@ -62,7 +62,7 @@ pub fn ln_gamma(x: f64) -> f64 {
 pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
     const EPSILON: f64 = 1e-30;
     const TOLERANCE: f64 = 1e-10;
-    const MAX_ITERATIONS: usize = 200;
+    const MAX_ITERATIONS: u32 = 200;
 
     if x <= 0.0 {
         return 0.0;
@@ -85,7 +85,7 @@ pub fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
     let mut d = 0.0;
 
     for m in 0..MAX_ITERATIONS {
-        let m_f = m as f64;
+        let m_f = f64::from(m);
 
         // Even step: a_{2m}
         let numerator = if m == 0 {
@@ -176,9 +176,10 @@ pub fn t_value(confidence: f64, df: usize) -> f64 {
     }
 
     // For large df, use normal distribution (z-values)
-    if df > 120 {
-        return z_value(confidence);
-    }
+    let df = match u32::try_from(df) {
+        Ok(df) if df <= 120 => df,
+        _ => return z_value(confidence),
+    };
 
     // Lookup tables for common confidence levels
     // Two-tailed critical values (alpha/2 in each tail)
@@ -206,9 +207,9 @@ fn z_value(confidence: f64) -> f64 {
 }
 
 /// T-value for 90% confidence interval.
-fn t_value_90(df: usize) -> f64 {
+fn t_value_90(df: u32) -> f64 {
     // Two-tailed, alpha = 0.10, each tail = 0.05
-    const TABLE: [(usize, f64); 30] = [
+    const TABLE: [(u32, f64); 30] = [
         (1, 6.314),
         (2, 2.920),
         (3, 2.353),
@@ -244,9 +245,9 @@ fn t_value_90(df: usize) -> f64 {
 }
 
 /// T-value for 95% confidence interval.
-fn t_value_95(df: usize) -> f64 {
+fn t_value_95(df: u32) -> f64 {
     // Two-tailed, alpha = 0.05, each tail = 0.025
-    const TABLE: [(usize, f64); 30] = [
+    const TABLE: [(u32, f64); 30] = [
         (1, 12.706),
         (2, 4.303),
         (3, 3.182),
@@ -282,9 +283,9 @@ fn t_value_95(df: usize) -> f64 {
 }
 
 /// T-value for 99% confidence interval.
-fn t_value_99(df: usize) -> f64 {
+fn t_value_99(df: u32) -> f64 {
     // Two-tailed, alpha = 0.01, each tail = 0.005
-    const TABLE: [(usize, f64); 30] = [
+    const TABLE: [(u32, f64); 30] = [
         (1, 63.657),
         (2, 9.925),
         (3, 5.841),
@@ -320,7 +321,7 @@ fn t_value_99(df: usize) -> f64 {
 }
 
 /// Look up t-value from table with interpolation.
-fn lookup_t_value(table: &[(usize, f64)], df: usize, infinity_value: f64) -> f64 {
+fn lookup_t_value(table: &[(u32, f64)], df: u32, infinity_value: f64) -> f64 {
     if df == 0 {
         return f64::INFINITY;
     }
@@ -334,7 +335,7 @@ fn lookup_t_value(table: &[(usize, f64)], df: usize, infinity_value: f64) -> f64
             // Linear interpolation between table entries
             let (df_low, t_low) = table[i - 1];
             let (df_high, t_high) = table[i];
-            let ratio = (df - df_low) as f64 / (df_high - df_low) as f64;
+            let ratio = f64::from(df - df_low) / f64::from(df_high - df_low);
             return t_low + ratio * (t_high - t_low);
         }
     }

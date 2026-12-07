@@ -26,7 +26,7 @@
 use ndarray::Array2;
 use rayon::prelude::*;
 
-use crate::construct::Constructor;
+use crate::construct::{Constructor, check_factors};
 use crate::error::{Error, Result};
 use crate::gf::DynamicGf;
 use crate::oa::{OA, OAParams};
@@ -93,14 +93,7 @@ impl ParBose {
     ///
     /// Returns an error if `factors` is zero or exceeds `max_factors()`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
-        let max = self.max_factors();
-        if factors > max {
-            return Err(Error::TooManyFactors {
-                factors,
-                max,
-                algorithm: "ParBose",
-            });
-        }
+        let factors_u32 = check_factors(factors, self.max_factors(), "ParBose")?;
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
         }
@@ -109,11 +102,11 @@ impl ParBose {
         let runs = self.runs();
 
         // Generate rows in parallel
-        let rows: Vec<Vec<u32>> = (0..runs)
+        let rows: Vec<Vec<u32>> = (0..q * q)
             .into_par_iter()
             .map(|row_idx| {
-                let i = (row_idx as u32) / q;
-                let j = (row_idx as u32) % q;
+                let i = row_idx / q;
+                let j = row_idx % q;
 
                 let elem_i = self.field.element(i);
                 let elem_j = self.field.element(j);
@@ -124,8 +117,8 @@ impl ParBose {
                 row.push(j);
 
                 // Columns 1 to factors-1: i + c*j
-                for c in 1..factors {
-                    let c_elem = self.field.element(c as u32);
+                for c in 1..factors_u32 {
+                    let c_elem = self.field.element(c);
                     let value = elem_i.add(c_elem.mul(elem_j.clone()));
                     row.push(value.to_u32());
                 }
@@ -142,7 +135,7 @@ impl ParBose {
             }
         }
 
-        let strength = 2.min(factors as u32);
+        let strength = 2.min(factors_u32);
         let params = OAParams::new(runs, factors, q, strength)?;
         Ok(OA::new(data, params))
     }
@@ -238,14 +231,7 @@ impl ParBush {
     ///
     /// Returns an error if `factors` is zero or exceeds `max_factors()`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
-        let max = self.max_factors();
-        if factors > max {
-            return Err(Error::TooManyFactors {
-                factors,
-                max,
-                algorithm: "ParBush",
-            });
-        }
+        let factors_u32 = check_factors(factors, self.max_factors(), "ParBush")?;
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
         }
@@ -254,13 +240,13 @@ impl ParBush {
         let t = self.t;
         let runs = self.runs();
 
-        // Generate rows in parallel
-        let rows: Vec<Vec<u32>> = (0..runs)
+        // Generate rows in parallel; runs = q^t, so every row index fits in u32
+        let rows: Vec<Vec<u32>> = (0..q.pow(t))
             .into_par_iter()
             .map(|row_idx| {
                 // Extract polynomial coefficients from row index
                 let mut coeffs = Vec::with_capacity(t as usize);
-                let mut temp = row_idx as u32;
+                let mut temp = row_idx;
                 for _ in 0..t {
                     coeffs.push(temp % q);
                     temp /= q;
@@ -269,8 +255,7 @@ impl ParBush {
                 let mut row = Vec::with_capacity(factors);
 
                 // Columns 0 to t-1: Evaluate polynomial at x = 0, 1, ..., t-1
-                for col in 0..factors.min(t as usize) {
-                    let x = col as u32;
+                for x in 0..factors_u32.min(t) {
                     let mut val = self.field.element(0);
 
                     // Horner's method: p(x) = a_0 + x*(a_1 + x*(a_2 + ...))
@@ -299,7 +284,7 @@ impl ParBush {
             }
         }
 
-        let strength = t.min(factors as u32);
+        let strength = t.min(factors_u32);
         let params = OAParams::new(runs, factors, q, strength)?;
         Ok(OA::new(data, params))
     }
@@ -458,14 +443,7 @@ impl ParAddelmanKempthorne {
     ///
     /// Returns an error if `factors` is zero or exceeds `max_factors()`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
-        let max = self.max_factors();
-        if factors > max {
-            return Err(Error::TooManyFactors {
-                factors,
-                max,
-                algorithm: "ParAddelmanKempthorne",
-            });
-        }
+        let factors_u32 = check_factors(factors, self.max_factors(), "ParAddelmanKempthorne")?;
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
         }
@@ -475,13 +453,13 @@ impl ParAddelmanKempthorne {
         let kay_elem = self.field.element(self.kay);
 
         // Generate rows in parallel
-        let rows: Vec<Vec<u32>> = (0..runs)
+        let rows: Vec<Vec<u32>> = (0..2 * q * q)
             .into_par_iter()
             .map(|row_idx| {
-                let block = row_idx / (q * q) as usize;
-                let within_block = row_idx % (q * q) as usize;
-                let i = (within_block as u32) / q;
-                let j = (within_block as u32) % q;
+                let block = row_idx / (q * q);
+                let within_block = row_idx % (q * q);
+                let i = within_block / q;
+                let j = within_block % q;
 
                 let i_elem = self.field.element(i);
                 let j_elem = self.field.element(j);
@@ -491,8 +469,7 @@ impl ParAddelmanKempthorne {
 
                 if block == 0 {
                     // Block 1: Direct formulas
-                    for col in 0..factors {
-                        let col_u32 = col as u32;
+                    for col_u32 in 0..factors_u32 {
                         let value = if col_u32 == 0 {
                             j
                         } else if col_u32 < q {
@@ -514,14 +491,12 @@ impl ParAddelmanKempthorne {
                     // Block 2: Transformed formulas
                     let kay_i_sq = kay_elem.mul(i_elem.mul(i_elem.clone()));
 
-                    for col in 0..factors {
-                        let col_u32 = col as u32;
+                    for col_u32 in 0..factors_u32 {
                         let value = if col_u32 == 0 {
                             j_elem.add(self.field.element(self.b[0])).to_u32()
                         } else if col_u32 < q {
-                            let m = col_u32 as usize;
-                            let m_elem = self.field.element(m as u32);
-                            let b_m = self.field.element(self.b[m]);
+                            let m_elem = self.field.element(col_u32);
+                            let b_m = self.field.element(self.b[col_u32 as usize]);
                             i_elem.add(m_elem.mul(j_elem.clone())).add(b_m).to_u32()
                         } else if col_u32 == q {
                             i_elem.add(self.field.element(self.b[0])).to_u32()
@@ -551,7 +526,7 @@ impl ParAddelmanKempthorne {
             }
         }
 
-        let strength = 2.min(factors as u32);
+        let strength = 2.min(factors_u32);
         let params = OAParams::new(runs, factors, q, strength)?;
         Ok(OA::new(data, params))
     }
@@ -689,7 +664,7 @@ impl ParHadamardSylvester {
             }
         }
 
-        let strength = 2.min(factors as u32);
+        let strength = u32::try_from(factors).map_or(2, |k| k.min(2));
         let params = OAParams::new(n, factors, 2, strength)?;
         Ok(OA::new(data, params))
     }

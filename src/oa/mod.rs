@@ -428,7 +428,8 @@ impl OA {
             runs: self.runs(),
             factors: new_factors,
             levels: new_levels,
-            strength: self.strength().min(new_factors as u32),
+            strength: u32::try_from(new_factors)
+                .map_or(self.strength(), |k| self.strength().min(k)),
         };
 
         Self::new(new_data, new_params)

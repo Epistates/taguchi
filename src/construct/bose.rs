@@ -32,7 +32,7 @@
 
 use ndarray::Array2;
 
-use super::Constructor;
+use super::{Constructor, check_factors};
 use crate::error::{Error, Result};
 use crate::gf::DynamicGf;
 use crate::oa::{OA, OAParams};
@@ -112,14 +112,7 @@ impl Bose {
     ///
     /// Returns an error if `factors` exceeds `q + 1`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
-        let max = self.max_factors();
-        if factors > max {
-            return Err(Error::TooManyFactors {
-                factors,
-                max,
-                algorithm: "Bose",
-            });
-        }
+        let factors_u32 = check_factors(factors, self.max_factors(), "Bose")?;
 
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
@@ -153,21 +146,21 @@ impl Bose {
                 // Actually, we can just iterate since we have direct access now.
 
                 let tables = self.field.tables();
-                for c in 1..factors {
+                for c in 1..factors_u32 {
                     // val = i + c*j
                     // We must map column index c to field element.
                     // c ranges from 1 to q (inclusive for max factors).
                     // In GF(q), we take c % q.
                     // e.g. for q=3: c=1->1, c=2->2, c=3->0
-                    let c_val = (c as u32) % self.q;
+                    let c_val = c % self.q;
                     let term = tables.mul(c_val, j);
-                    data[[row, c]] = tables.add(i, term);
+                    data[[row, c as usize]] = tables.add(i, term);
                 }
             }
         }
 
         // Strength is min(2, factors) since we can't claim higher strength than columns
-        let strength = 2.min(factors as u32);
+        let strength = 2.min(factors_u32);
         let params = OAParams::new(runs, factors, q, strength)?;
         Ok(OA::new(data, params))
     }

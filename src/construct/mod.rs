@@ -53,8 +53,22 @@ pub use difference_scheme::{DifferenceScheme, LinearDifferenceScheme};
 pub use hadamard::{HadamardPaley, HadamardSylvester};
 pub use rao_hamming::RaoHamming;
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::oa::OA;
+
+/// Check a requested number of factors against a construction's maximum.
+///
+/// Returns the count as `u32`, the type the field arithmetic works in.
+pub(crate) fn check_factors(factors: usize, max: usize, algorithm: &'static str) -> Result<u32> {
+    match u32::try_from(factors) {
+        Ok(k) if factors <= max => Ok(k),
+        _ => Err(Error::TooManyFactors {
+            factors,
+            max,
+            algorithm,
+        }),
+    }
+}
 
 /// Trait for orthogonal array construction algorithms.
 ///

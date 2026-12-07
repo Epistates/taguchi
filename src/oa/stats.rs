@@ -175,13 +175,14 @@ impl OA {
 
 /// Compute the Krawtchouk polynomial `P_w(d; k, s)`.
 fn krawtchouk(w: usize, d: usize, k: usize, s: f64) -> f64 {
+    // P_w(d) = Σ_j (-1)^j (s-1)^(w-j) C(d, j) C(k-d, w-j), summed from j = w down
+    // to 0 so that (s-1)^(w-j) builds up one factor per step.
     let mut sum = 0.0;
-    for j in 0..=w {
-        let term = (-1.0f64).powi(j as i32)
-            * (s - 1.0).powi((w - j) as i32)
-            * binomial_f64(d, j)
-            * binomial_f64(k - d, w - j);
-        sum += term;
+    let mut power = 1.0;
+    for j in (0..=w).rev() {
+        let sign = if j % 2 == 0 { 1.0 } else { -1.0 };
+        sum += sign * power * binomial_f64(d, j) * binomial_f64(k - d, w - j);
+        power *= s - 1.0;
     }
     sum
 }
@@ -203,7 +204,20 @@ fn binomial_f64(n: usize, k: usize) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use super::krawtchouk;
     use crate::OABuilder;
+
+    #[test]
+    fn test_krawtchouk_known_values() {
+        // P_0 = 1
+        assert!((krawtchouk(0, 2, 4, 3.0) - 1.0).abs() < 1e-12);
+        // P_1(d; k, s) = (s-1)(k-d) - d
+        assert!((krawtchouk(1, 1, 4, 3.0) - 5.0).abs() < 1e-12);
+        assert!((krawtchouk(1, 3, 5, 2.0) - (-1.0)).abs() < 1e-12);
+        // Binary P_2(d; k) = C(k-d, 2) - d(k-d) + C(d, 2)
+        assert!((krawtchouk(2, 1, 4, 2.0) - 0.0).abs() < 1e-12);
+        assert!((krawtchouk(2, 0, 4, 2.0) - 6.0).abs() < 1e-12);
+    }
 
     #[test]
     fn test_balance_report() {

@@ -21,7 +21,7 @@
 
 use ndarray::Array2;
 
-use super::Constructor;
+use super::{Constructor, check_factors};
 use crate::error::{Error, Result};
 use crate::gf::DynamicGf;
 use crate::oa::{OA, OAParams};
@@ -312,18 +312,11 @@ impl Constructor for LinearDifferenceScheme {
         // q factors from the DS expansion: D_{ik} + g
         // 1 factor from the row index: i
 
-        let max_factors = self.max_factors();
-        if factors > max_factors {
-            return Err(Error::TooManyFactors {
-                factors,
-                max: max_factors,
-                algorithm: self.name(),
-            });
-        }
+        let factors_u32 = check_factors(factors, self.max_factors(), self.name())?;
 
-        let r = ds.data.nrows(); // q
         let s = ds.q; // q
-        let runs = r * s as usize;
+        // The linear DS D(q, q, q) has q rows, so its row indices are field elements.
+        let runs = s as usize * s as usize;
 
         // We will construct the full array first then select (or construct requested directly)
         // Optimization: only construct needed columns
@@ -331,26 +324,27 @@ impl Constructor for LinearDifferenceScheme {
         let mut oa_data = Array2::zeros((runs, factors));
         let tables = ds.field.tables();
 
-        for i in 0..r {
+        for i in 0..s {
+            let i_idx = i as usize;
             for g in 0..s {
-                let row_idx = i * s as usize + g as usize;
+                let row_idx = i_idx * s as usize + g as usize;
 
                 // Fill up to `factors` columns
                 for j in 0..factors {
                     if j < (s as usize) {
                         // Use DS column j
-                        let val = ds.data[[i, j]];
+                        let val = ds.data[[i_idx, j]];
                         oa_data[[row_idx, j]] = tables.add(val, g);
                     } else {
                         // This is the (q+1)-th column (index q)
                         // Value is i (the DS row index)
-                        oa_data[[row_idx, j]] = i as u32;
+                        oa_data[[row_idx, j]] = i;
                     }
                 }
             }
         }
 
-        let strength = 2.min(factors as u32);
+        let strength = 2.min(factors_u32);
         let params = OAParams::new(runs, factors, s, strength)?;
         Ok(OA::new(oa_data, params))
     }

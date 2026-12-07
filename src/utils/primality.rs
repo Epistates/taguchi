@@ -166,9 +166,10 @@ pub fn factor_prime_power(n: u32) -> Option<PrimePowerFactorization> {
     let max_exp = 32 - n.leading_zeros();
 
     for k in 2..=max_exp {
-        // Compute the k-th root of n
-        if let Some(root) = integer_kth_root(u64::from(n), k) {
-            let root = root as u32;
+        // Compute the k-th root of n (at most n, so it fits in u32)
+        if let Some(root) =
+            integer_kth_root(u64::from(n), k).and_then(|root| u32::try_from(root).ok())
+        {
             if root > 1 && is_prime(root) {
                 // Verify that root^k == n
                 if root.checked_pow(k) == Some(n) {
@@ -247,7 +248,7 @@ pub fn smallest_prime_factor(n: u32) -> Option<u32> {
         return Some(2);
     }
 
-    let sqrt_n = f64::from(n).sqrt() as u32 + 1;
+    let sqrt_n = n.isqrt();
     let mut i = 3;
     while i <= sqrt_n {
         if n % i == 0 {

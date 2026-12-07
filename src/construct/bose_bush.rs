@@ -34,7 +34,7 @@
 
 use ndarray::Array2;
 
-use super::Constructor;
+use super::{Constructor, check_factors};
 use crate::error::{Error, Result};
 use crate::gf::DynamicGf;
 use crate::oa::{OA, OAParams};
@@ -140,14 +140,7 @@ impl BoseBush {
     ///
     /// Returns an error if `factors` exceeds `2q + 1`.
     pub fn construct(&self, factors: usize) -> Result<OA> {
-        let max = self.max_factors();
-        if factors > max {
-            return Err(Error::TooManyFactors {
-                factors,
-                max,
-                algorithm: "BoseBush",
-            });
-        }
+        let factors_u32 = check_factors(factors, self.max_factors(), "BoseBush")?;
 
         if factors == 0 {
             return Err(Error::invalid_params("factors must be at least 1"));
@@ -184,8 +177,8 @@ impl BoseBush {
                     let elem_i = self.field_q.element(i);
                     let elem_j = self.field_q.element(j);
 
-                    for c in 0..factors {
-                        let col = c as u32;
+                    for col in 0..factors_u32 {
+                        let c = col as usize;
 
                         if col == 0 {
                             // Column 0: j (same for both blocks)
@@ -229,7 +222,7 @@ impl BoseBush {
             }
         }
 
-        let strength = 2.min(factors as u32);
+        let strength = 2.min(factors_u32);
         let params = OAParams::new(runs, factors, q, strength)?;
         Ok(OA::new(data, params))
     }

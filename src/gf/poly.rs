@@ -23,11 +23,15 @@ pub struct IrreduciblePoly {
 
 impl IrreduciblePoly {
     /// Create a new irreducible polynomial.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the degree (`coeffs.len()`) does not fit in `u32`.
     #[must_use]
     pub fn new(p: u32, coeffs: Vec<u32>) -> Self {
         Self {
             p,
-            n: coeffs.len() as u32,
+            n: u32::try_from(coeffs.len()).expect("polynomial degree must fit in u32"),
             coeffs,
         }
     }
