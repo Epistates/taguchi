@@ -50,7 +50,8 @@ pub fn binomial(n: u64, k: u64) -> Option<u64> {
 
 /// Compute the power of a base modulo a modulus using binary exponentiation.
 ///
-/// Computes `base^exp mod modulus` efficiently in O(log exp) time.
+/// Computes `base^exp mod modulus` efficiently in O(log exp) time, for any
+/// `u64` modulus.
 ///
 /// # Panics
 ///
@@ -65,25 +66,27 @@ pub fn binomial(n: u64, k: u64) -> Option<u64> {
 /// assert_eq!(mod_pow(3, 5, 7), 5);       // 3^5 = 243, 243 mod 7 = 5
 /// ```
 #[must_use]
-pub fn mod_pow(mut base: u64, mut exp: u64, modulus: u64) -> u64 {
+pub fn mod_pow(base: u64, mut exp: u64, modulus: u64) -> u64 {
     assert!(modulus > 0, "modulus must be positive");
 
     if modulus == 1 {
         return 0;
     }
 
-    let mut result = 1u64;
-    base %= modulus;
+    // Residues are below 2^64, so their products fit in u128.
+    let modulus = u128::from(modulus);
+    let mut base = u128::from(base) % modulus;
+    let mut result = 1u128;
 
     while exp > 0 {
         if exp & 1 == 1 {
-            result = result.wrapping_mul(base) % modulus;
+            result = result * base % modulus;
         }
         exp >>= 1;
-        base = base.wrapping_mul(base) % modulus;
+        base = base * base % modulus;
     }
 
-    result
+    u64::try_from(result).expect("a residue modulo a u64 fits in u64")
 }
 
 /// Generate all k-combinations of indices 0..n.
@@ -201,6 +204,19 @@ mod tests {
         assert_eq!(mod_pow(0, 5, 7), 0);
         assert_eq!(mod_pow(3, 4, 5), 1); // 81 mod 5 = 1
         assert_eq!(mod_pow(7, 3, 11), 2); // 343 mod 11 = 2
+    }
+
+    #[test]
+    fn test_mod_pow_large_modulus() {
+        // Products of residues above 2^32 overflow u64.
+        // (2^32)^2 = 2^64 ≡ 1 (mod 2^64 - 1)
+        assert_eq!(mod_pow(1 << 32, 2, u64::MAX), 1);
+        // (m - 1)^2 ≡ 1 (mod m)
+        assert_eq!(mod_pow(u64::MAX - 1, 2, u64::MAX), 1);
+        // Fermat's little theorem for the Mersenne prime 2^61 - 1
+        let p = (1u64 << 61) - 1;
+        assert_eq!(mod_pow(3, p - 1, p), 1);
+        assert_eq!(mod_pow(3, p, p), 3);
     }
 
     #[test]
