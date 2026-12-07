@@ -122,7 +122,10 @@ impl OA {
     /// Compute the Generalized Word Length Pattern (GWLP) for resolution analysis.
     ///
     /// This is a SOTA metric for evaluating the quality of non-regular designs.
-    /// For strength t, `B_1 = B_2 = ... = B_t = 0`.
+    /// Returns `[A_0, A_1, ..., A_k]` as defined by Xu and Wu (2001), with
+    /// `A_0 = 1`. For strength t, `A_1 = A_2 = ... = A_t = 0`. For a regular
+    /// two-level fraction, `A_j` is the number of words of length j in its
+    /// defining relation.
     /// Note: This implementation currently only supports symmetric OAs for GWLP.
     ///
     /// # Panics
@@ -157,8 +160,10 @@ impl OA {
             }
         }
 
-        // B_w = (1/N) * sum_{i,j} P_w(dist(row_i, row_j), k, s)
-        // where P_w is the Krawtchouk polynomial
+        // A_w = (1/N²) * sum_{i,j} P_w(dist(row_i, row_j), k, s)
+        // where P_w is the Krawtchouk polynomial and the sum runs over all
+        // N² ordered pairs of rows (Xu and Wu 2001).
+        let n_f = n as f64;
         for (w, b_w) in b.iter_mut().enumerate().skip(1) {
             let mut sum = 0.0;
             for (d, &count) in distances.iter().enumerate() {
@@ -166,7 +171,7 @@ impl OA {
                     sum += (count as f64) * krawtchouk(w, d, k, s);
                 }
             }
-            *b_w = sum / (n as f64);
+            *b_w = sum / (n_f * n_f);
         }
 
         b
@@ -206,6 +211,48 @@ fn binomial_f64(n: usize, k: usize) -> f64 {
 mod tests {
     use super::krawtchouk;
     use crate::OABuilder;
+    use crate::construct::HadamardSylvester;
+
+    /// Assert a computed GWLP against the expected `[A_0, A_1, ..., A_k]`.
+    fn assert_gwlp(actual: &[f64], expected: &[f64]) {
+        assert_eq!(actual.len(), expected.len(), "GWLP {actual:?}");
+        for (j, (a, e)) in actual.iter().zip(expected).enumerate() {
+            assert!(
+                (a - e).abs() < 1e-9,
+                "A_{j} = {a}, expected {e} in {actual:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_gwlp_l4_resolution_iii() {
+        // OA(4, 3, 2, 2) is the regular 2^(3-1) fraction with I = ABC,
+        // so its wordlength pattern is A_3 = 1.
+        let oa = OABuilder::new().levels(2).factors(3).build().unwrap();
+        assert_gwlp(&oa.gwlp(), &[1.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn test_gwlp_regular_two_level_fractions() {
+        // Xu and Wu (2001): for a regular two-level fraction the GWLP equals
+        // the wordlength pattern of its defining relation.
+        //
+        // Column c of the Sylvester L8 is the GF(2) contrast j = c + 1, so
+        // A = j1, B = j2, AB = j3, C = j4, AC = j5, BC = j6, ABC = j7.
+        let l8 = HadamardSylvester::new(8).unwrap().construct(7).unwrap();
+
+        // 2^(7-4): the defining words are the [7, 4] Hamming code,
+        // weight enumerator 1 + 7z^3 + 7z^4 + z^7.
+        assert_gwlp(&l8.gwlp(), &[1.0, 0.0, 0.0, 7.0, 7.0, 0.0, 0.0, 1.0]);
+
+        // 2^(4-1) with D = ABC: I = ABCD, resolution IV.
+        let res_iv = l8.select_columns(&[0, 1, 3, 6]);
+        assert_gwlp(&res_iv.gwlp(), &[1.0, 0.0, 0.0, 0.0, 1.0]);
+
+        // 2^(5-2) with D = AB, E = AC: I = ABD = ACE = BCDE.
+        let res_iii = l8.select_columns(&[0, 1, 3, 2, 4]);
+        assert_gwlp(&res_iii.gwlp(), &[1.0, 0.0, 0.0, 2.0, 1.0, 0.0]);
+    }
 
     #[test]
     fn test_krawtchouk_known_values() {
